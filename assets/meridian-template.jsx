@@ -608,7 +608,7 @@ function StepAbout({ d, set, onNext }) {
   return (
     <div className="mp-step-content">
       <div className="mp-step-body">
-      <h1 className="mp-h1">A future that feels like you.</h1>
+      <h1 className="mp-h1">Let us build the snapshot together.....</h1>
       <p className="mp-sub">
         Start with where you are.
       </p>
