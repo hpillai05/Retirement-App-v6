@@ -416,7 +416,7 @@ function Rail({ step, onNavigate }) {
     <a className="mp-brand" href="./"><span className="mp-brand-symbol"><Compass width={23} height={23} /></span>meridian<span className="mp-brand-period">.</span></a>
     <nav aria-label="Planning steps">{STEP_META.map((s) => {
       const Icon = s.icon;
-      return <button key={s.key} className={`mp-step ${s.key === step ? 'active' : ''} ${s.key < step ? 'done' : ''}`} disabled={s.key > step} aria-current={s.key === step ? 'step' : undefined} onClick={() => onNavigate(s.key)}>
+      return <button key={s.key} className={`mp-step ${s.key === step ? 'active' : ''} ${s.key < step ? 'done' : ''}`} aria-current={s.key === step ? 'step' : undefined} onClick={() => onNavigate(s.key)}>
         <span className="mp-step-icon"><Icon width={18} height={18}/></span><span>{s.label === 'You' ? 'About you' : s.label}</span><span className="mp-step-number">{s.key < step ? '✓' : `0${s.key}`}</span>
       </button>;
     })}</nav>
@@ -608,7 +608,7 @@ function StepAbout({ d, set, onNext }) {
   return (
     <div className="mp-step-content">
       <div className="mp-step-body">
-      <h1 className="mp-h1">Let us build the snapshot together.....</h1>
+      <h1 className="mp-h1">Let us build the retirement snapshot together!!</h1>
       <p className="mp-sub">
         Start with where you are.
       </p>
