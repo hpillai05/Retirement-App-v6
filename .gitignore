@@ -5,3 +5,9 @@ dist/
 .npm-cache/
 vite-server*.log
 node-v*-x64.msi
+   .env
+   .env.*
+   !.env.example
+.env
+.env.*
+!.env.example

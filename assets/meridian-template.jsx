@@ -797,6 +797,7 @@ function Results({ d, set, results, onBack, showAssumptions, setShowAssumptions 
     results;
   const sustainable = depletionAge === null;
   const [sent, setSent] = useState(false);
+  const [leadStatus, setLeadStatus] = useState('');
 
   return (
     <div className="mp-step-content">
@@ -977,14 +978,38 @@ function Results({ d, set, results, onBack, showAssumptions, setShowAssumptions 
         )}
       </div>
 
-      <LeadCapture d={d} set={set} sent={sent} />
+      <LeadCapture d={d} set={set} sent={sent} status={leadStatus} />
       </div>
       <div className="mp-nav">
         <button className="mp-btn ghost" type="button" onClick={onBack}>
           <ArrowLeft width={16} height={16} /> Edit my answers
         </button>
         {!sent ? (
-          <button className="mp-btn primary" type="button" onClick={() => setSent(true)}>
+          <button className="mp-btn primary" type="button" disabled={leadStatus === 'saving'} onClick={async () => {
+            if (!d.name.trim() || !/^\S+@\S+\.\S+$/.test(d.email) || d.phone.trim().length < 7) {
+              setLeadStatus('Please enter your name, a valid email, and a phone number.');
+              return;
+            }
+            setLeadStatus('saving');
+            const url = import.meta.env.VITE_SUPABASE_URL;
+            const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+            if (!url || !key) {
+              setLeadStatus('Add your Supabase environment variables to enable submissions.');
+              return;
+            }
+            try {
+              const response = await fetch(`${url}/rest/v1/leads`, {
+                method: 'POST',
+                headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+                body: JSON.stringify({ name: d.name.trim(), email: d.email.trim(), phone: d.phone.trim() }),
+              });
+              if (!response.ok) throw new Error('Lead submission failed');
+              setSent(true);
+              setLeadStatus('');
+            } catch {
+              setLeadStatus('We could not save that right now. Please try again.');
+            }
+          }}>
             Continue
           </button>
         ) : (
@@ -995,7 +1020,7 @@ function Results({ d, set, results, onBack, showAssumptions, setShowAssumptions 
   );
 }
 
-function LeadCapture({ d, set, sent }) {
+function LeadCapture({ d, set, sent, status }) {
   return (
     <div className="mp-lead">
       <h2 className="mp-lead-title">Talk with an advisor</h2>
@@ -1035,6 +1060,7 @@ function LeadCapture({ d, set, sent }) {
           </div>
         </div>
       )}
+      {status && status !== 'saving' && <p className="mp-validation" role="alert">{status}</p>}
     </div>
   );
 }

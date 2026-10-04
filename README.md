@@ -1,4 +1,4 @@
-# Meridian planner
+# retirement-app-v4
 
 A React + Vite demo for Canadian retirement and protection planning.
 
@@ -31,9 +31,9 @@ Dependencies are installed and bundled locally. No browser Babel compiler, impor
 
 The chart displays both original projection series simultaneously as dotted lines, with balance ticks, an age axis, a retirement marker, and exact values for the selected age. Mouse, touch, arrow keys, Home, and End change the selected age. Radix Icons and Toggle Group are used for the interface.
 
-The Frankfurter API supplies daily currency conversion. Only currency codes are sent; personal inputs stay in session memory. Rates have loading/error/retry handling and do not alter the retirement projection.
+The advisor form can save name, email, and phone to Supabase. Copy `.env.example` to `.env`, set the project URL and anon key, then run `supabase/migrations/20261003000000_create_leads.sql` in the Supabase SQL editor. The client only inserts records; RLS prevents public reads and updates.
 
-This is a demo with fixed calculation assumptions, not current tax guidance. The contact form sends nothing. Refreshing clears your answers.
+This is a demo with fixed calculation assumptions, not current tax guidance. Refreshing clears your answers.
 
 ## Validation
 
