@@ -72,6 +72,37 @@ const fmtCompact = (n) => {
   return `$${Math.round(v)}`;
 };
 
+const excelEscape = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+const excelRow = (label, value, style = "") => `<Row><Cell ss:StyleID="label"><Data ss:Type="String">${excelEscape(label)}</Data></Cell><Cell${style ? ` ss:StyleID="${style}"` : ""}><Data ss:Type="String">${excelEscape(value)}</Data></Cell></Row>`;
+const excelSheet = (name, rows) => `<Worksheet ss:Name="${excelEscape(name)}"><Table><Column ss:Width="220"/><Column ss:Width="340"/>${rows.join("")}</Table></Worksheet>`;
+
+function downloadExcel(d, results) {
+  const { insurance, rrspRoom, sustainableSpend, depletionAge, retirementBalance } = results;
+  const retirementStatus = depletionAge === null ? "Surplus — projected to age 95" : `Shortfall — portfolio depleted around age ${depletionAge}`;
+  const retirementStyle = depletionAge === null ? "surplus" : "shortfall";
+  const about = ["<Row><Cell ss:MergeAcross=\"1\" ss:StyleID=\"title\"><Data ss:Type=\"String\">About you</Data></Cell></Row>", ...[
+    ["Age", d.age], ["Retirement age", d.retirementAge], ["Province", d.province], ["Dependents", d.dependents], ["Annual income", fmt0(d.income)], ["Estate planning interest", d.wantsEstatePlanning ? "Yes" : "No"]
+  ].map(([label, value]) => excelRow(label, value))];
+  const savings = ["<Row><Cell ss:MergeAcross=\"1\" ss:StyleID=\"title\"><Data ss:Type=\"String\">Savings &amp; goals</Data></Cell></Row>", ...[
+    ["RRSP balance", fmt0(d.rrspBalance)], ["RRSP annual contribution", fmt0(d.rrspContribution)], ["TFSA balance", fmt0(d.tfsaBalance)], ["TFSA annual contribution", fmt0(d.tfsaContribution)], ["Desired annual spending", fmt0(d.desiredSpending)], ["RRSP room / year", fmt0(rrspRoom)], ["Projected balance at retirement", fmt0(retirementBalance)]
+  ].map(([label, value]) => excelRow(label, value))];
+  const protection = ["<Row><Cell ss:MergeAcross=\"1\" ss:StyleID=\"title\"><Data ss:Type=\"String\">Protection</Data></Cell></Row>", ...[
+    ["Mortgage balance", fmt0(d.mortgageBalance)], ["Other debt", fmt0(d.otherDebt)], ["Existing life coverage", fmt0(d.existingLife)], ["Existing disability coverage / month", fmt0(d.existingDisability)], ["Existing critical illness coverage", fmt0(d.existingCI)], ["Term life shortfall", fmt0(insurance.lifeGap), insurance.lifeGap > 0 ? "shortfall" : "surplus"], ["Disability shortfall / month", fmt0(insurance.disabilityGap), insurance.disabilityGap > 0 ? "shortfall" : "surplus"], ["Critical illness shortfall", fmt0(insurance.ciGap), insurance.ciGap > 0 ? "shortfall" : "surplus"]
+  ].map(([label, value, style]) => excelRow(label, value, style))];
+  const retirement = ["<Row><Cell ss:MergeAcross=\"1\" ss:StyleID=\"title\"><Data ss:Type=\"String\">Retirement results</Data></Cell></Row>", excelRow("Plan status", retirementStatus, retirementStyle), excelRow("Sustainable annual spending", fmt0(sustainableSpend), "surplus"), excelRow("Projected balance at retirement", fmt0(retirementBalance)), excelRow("Ending balance at age 95", fmt0(results.chartData.at(-1)?.desired || 0), retirementStyle)];
+  const methodology = ["<Row><Cell ss:MergeAcross=\"1\" ss:StyleID=\"title\"><Data ss:Type=\"String\">Calculation methodology</Data></Cell></Row>", ...[
+    ["Net investment return", "4.25% per year"], ["Inflation", "2.0% per year"], ["Planning horizon", "Age 95"], ["RRSP room", `18% of income, capped at ${fmt0(ASSUMPTIONS.rrspMax)} (2026)`], ["TFSA room", `${fmt0(ASSUMPTIONS.tfsaAnnual)} per year (2026)`], ["Projection", "Balances grow before retirement, then fund inflation-adjusted spending through age 95."], ["Protection calculations", "Life need uses income replacement and debt, net of liquid assets and existing coverage; disability uses 65% of income; critical illness uses one year of after-tax income."]
+  ].map(([label, value]) => excelRow(label, value))];
+  const xml = `<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="title"><Font ss:Bold="1" ss:Size="14"/></Style><Style ss:ID="label"><Font ss:Bold="1"/></Style><Style ss:ID="shortfall"><Interior ss:Color="#F8D7DA" ss:Pattern="Solid"/><Font ss:Color="#8A1C25"/></Style><Style ss:ID="surplus"><Interior ss:Color="#DDF3E4" ss:Pattern="Solid"/><Font ss:Color="#176B3A"/></Style></Styles>${excelSheet("Planner export", [...about, ...savings, ...protection, ...retirement])}${excelSheet("Methodology", methodology)}</Workbook>`;
+  const blob = new Blob([xml], { type: "application/vnd.ms-excel" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `retirement-protection-plan-${new Date().toISOString().slice(0, 10)}.xls`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 /* ----------------------------------------------------------------------
    CALCULATION ENGINE
 ---------------------------------------------------------------------- */
@@ -441,7 +472,7 @@ function TopBar({ step }) {
 /* ----------------------------------------------------------------------
    MAIN APP
 ---------------------------------------------------------------------- */
-export default function App() {
+function RetirementApp() {
   const [step, setStep] = useState(1);
   const [direction, setDirection] = useState(1);
   const [showAssumptions, setShowAssumptions] = useState(false);
@@ -599,6 +630,82 @@ export default function App() {
       </div>
     </div>
   );
+}
+
+const MARKET_DATA = [
+  { name: "DJIA", symbol: "^DJI", closeFallback: "46,458.95", value: "—", change: "—", tone: "flat", spark: "M2 30 C18 28 22 24 36 26 S52 18 68 20 S83 12 98 14" },
+  { name: "S&P 500", symbol: "^GSPC", closeFallback: "6,735.11", value: "—", change: "—", tone: "flat", spark: "M2 31 C18 27 25 29 38 22 S55 25 66 17 S84 19 98 10" },
+  { name: "NASDAQ", symbol: "^IXIC", closeFallback: "22,788.49", value: "—", change: "—", tone: "flat", spark: "M2 30 C15 31 22 22 34 25 S52 14 62 20 S82 13 98 7" },
+  { name: "S&P/TSX", symbol: "^GSPTSE", closeFallback: "30,418.72", value: "—", change: "—", tone: "flat", spark: "M2 26 C17 25 24 27 38 22 S52 21 64 24 S83 13 98 17" },
+];
+
+const NEWS = [
+  { category: "Retirement", title: "The new retirement playbook: build flexibility before you need it", source: "Canada.ca", time: "Planning guide", accent: "blue", url: "https://www.canada.ca/en/financial-consumer-agency/services/retirement-planning/start-saving-retirement.html", body: "Why a resilient retirement plan now starts with tax-aware income, liquidity and a thoughtful drawdown sequence." },
+  { category: "Wealth management", title: "What Canadian families are asking their advisors in 2026", source: "Canada.ca", time: "Savings guide", accent: "gold", url: "https://www.canada.ca/en/financial-consumer-agency/services/savings-investments/savings-investment-goals.html", body: "From concentrated equity positions to intergenerational transfers, the questions shaping the next planning conversation." },
+  { category: "Insurance", title: "Protection is changing: cover the income, not just the balance sheet", source: "CLHIA", time: "Industry facts", accent: "green", url: "https://www.clhia.ca/web/CLHIA_LP4W_LND_Webstation.nsf/page/InsuranceFacts", body: "A practical look at life, disability and critical illness coverage as careers and family responsibilities evolve." },
+  { category: "Investing", title: "Cash, bonds and the return of the useful portfolio", source: "Canada.ca", time: "Investor guide", accent: "violet", url: "https://www.canada.ca/en/financial-consumer-agency/services/savings-investments/savings-investment-goals.html", body: "How investors can think about safety, opportunity and the role of each account across a full financial plan." },
+];
+
+function MarketSpark({ path }) {
+  return <svg className="landing-spark" viewBox="0 0 100 36" aria-hidden="true"><path d={path} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>;
+}
+
+function LandingPage({ onOpenPlanner }) {
+  const [activeCategory, setActiveCategory] = useState("All stories");
+  const [marketData] = useState(() => MARKET_DATA.map((market) => ({ ...market, value: market.closeFallback, change: "Illustration", tone: "flat" })));
+  const [marketStatus, setMarketStatus] = useState("Loading delayed quotes…");
+  useEffect(() => { return () => {}; /*
+    let cancelled = false;
+    Promise.all(MARKET_DATA.map(async (market) => {
+      const response = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(market.symbol)}?range=1d&interval=15m`);
+      if (!response.ok) throw new Error("Quote unavailable");
+      const json = await response.json();
+      const result = json.chart?.result?.[0];
+      const meta = result?.meta || {};
+      const price = meta.regularMarketPrice ?? meta.previousClose;
+      const previous = meta.previousClose ?? meta.chartPreviousClose;
+      const change = previous ? ((price - previous) / previous) * 100 : 0;
+      return { ...market, value: price?.toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || "—", change: `${change >= 0 ? "+" : ""}${change.toFixed(2)}%`, tone: change >= 0 ? "up" : "down" };
+    }).catch(() => ({ ...market, value: market.closeFallback, change: "Market close", tone: "flat" }))).then((updated) => { if (!cancelled) { const liveCount = updated.filter((item) => item.change !== "Market close").length; setMarketData(updated); setMarketStatus(liveCount ? `15 min delayed · Yahoo Finance · ${updated.length - liveCount ? "close fallback where needed" : ""}` : "Previous market close · Yahoo Finance unavailable"); } });
+    return () => { cancelled = true; };
+  */ }, []);
+  const categories = ["All stories", "Retirement", "Wealth management", "Insurance", "Investing"];
+  const visibleNews = activeCategory === "All stories" ? NEWS : NEWS.filter((item) => item.category === activeCategory);
+  return <div className="landing-shell">
+    <header className="landing-nav">
+      <a className="landing-brand" href="#top" aria-label="Meridian home"><span className="landing-brand-mark">M</span><span>meridian<span className="landing-dot">.</span></span></a>
+      <nav aria-label="Primary navigation">
+        <a className="landing-nav-link active" href="#market-news">Market News</a>
+        <button className="landing-nav-link landing-nav-cta" onClick={onOpenPlanner}>Retirement App <ArrowRight width={15} height={15} /></button>
+      </nav>
+    </header>
+    <main id="top">
+      <section className="landing-hero">
+        <div className="landing-kicker"><span className="kicker-line" /> CANADIAN WEALTH & PROTECTION</div>
+        <h1>Better decisions start<br /><em>with better context.</em></h1>
+        <p>Clear, useful perspectives on markets, wealth and protection—paired with a retirement planning tool built for real life.</p>
+        <button className="landing-primary" onClick={() => document.getElementById("market-news")?.scrollIntoView({ behavior: "smooth" })}>Explore market news <ArrowRight width={17} height={17} /></button>
+      </section>
+      <section className="market-strip" aria-label="Market snapshot">
+        <div className="section-eyebrow">MARKET SNAPSHOT <span>· {marketStatus}</span></div>
+        <div className="market-grid">{marketData.map((market) => <div className="market-card" key={market.name}><div className="market-card-top"><span>{market.name}</span><span className={`market-change ${market.tone}`}>{market.change}</span></div><strong>{market.value}</strong><MarketSpark path={market.spark} /></div>)}</div>
+      </section>
+      <section className="news-section" id="market-news">
+        <div className="section-heading"><div><div className="section-eyebrow">THE MERIDIAN BRIEFING</div><h2>Ideas worth your attention.</h2></div><span className="section-note">Curated perspectives for the decisions ahead.</span></div>
+        <div className="category-tabs" role="tablist">{categories.map((category) => <button key={category} className={activeCategory === category ? "selected" : ""} onClick={() => setActiveCategory(category)}>{category}</button>)}</div>
+        <div className="news-grid">{visibleNews.map((item, index) => <article className={`news-card ${item.accent} ${index === 0 ? "featured" : ""}`} key={item.title}><div className="news-card-art"><span className="news-art-label">{item.category}</span><span className="news-art-number">0{index + 1}</span></div><div className="news-card-content"><div className="news-meta">{item.source} <span>·</span> {item.time}</div><h3>{item.title}</h3><p>{item.body}</p><a href={item.url} target="_blank" rel="noreferrer">Read perspective <ArrowRight width={14} height={14} /></a></div></article>)}</div>
+      </section>
+      <section className="planner-promo"><div><div className="section-eyebrow">YOUR NEXT STEP</div><h2>Turn insight into a plan.</h2><p>See how your savings, spending and protection needs work together in one simple Canadian retirement view.</p></div><button className="landing-primary" onClick={onOpenPlanner}>Open the retirement app <ArrowRight width={17} height={17} /></button></section>
+    </main>
+    <footer className="landing-footer"><span>© 2026 Meridian</span><span>Perspectives for the long view.</span></footer>
+  </div>;
+}
+
+export default function App() {
+  const [view, setView] = useState(() => window.location.hash === "#retirement-app" ? "planner" : "landing");
+  const openPlanner = () => { window.location.hash = "retirement-app"; setView("planner"); window.scrollTo(0, 0); };
+  useEffect(() => { const onHash = () => setView(window.location.hash === "#retirement-app" ? "planner" : "landing"); window.addEventListener("hashchange", onHash); return () => window.removeEventListener("hashchange", onHash); }, []);
+  return view === "planner" ? <RetirementApp /> : <LandingPage onOpenPlanner={openPlanner} />;
 }
 
 /* ----------------------------------------------------------------------
@@ -806,6 +913,9 @@ function Results({ d, set, results, onBack, showAssumptions, setShowAssumptions 
       <p className="mp-sub">
         A projection based on your answers. A place to start.
       </p>
+      <button className="mp-btn primary" type="button" onClick={() => downloadExcel(d, results)}>
+        Download Excel summary
+      </button>
 
       <div className="mp-verdict">
         {sustainable ? (
