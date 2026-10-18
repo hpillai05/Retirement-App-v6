@@ -465,6 +465,31 @@ button.mp-select {
 .mp-card-label { font-family:var(--font); font-size:10px; font-weight:400; text-transform:none; letter-spacing:0; color:#8b8b85; }
 .mp-card-value { font-family:var(--font); color:var(--ink); font-size:30px; font-weight:450; letter-spacing:-1px; font-variant-numeric:tabular-nums; }
 .mp-card-note { font-size:10px; color:#96968f; line-height:1.65; max-width:240px; margin-inline:auto; }
+
+.mp-result-tabs { display:flex; gap:34px; border-bottom:1px solid var(--line); margin:0 0 34px; }
+.mp-result-tab { appearance:none; border:0; background:transparent; color:var(--text-secondary); padding:0 0 15px; font:inherit; font-size:18px; cursor:pointer; position:relative; }
+.mp-result-tab.active { color:var(--ink); font-weight:600; }
+.mp-result-tab.active::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:2px; background:var(--apple-blue); border-radius:2px; }
+.mp-checkbox-row { display:flex; align-items:center; gap:9px; margin:4px 0 22px; font-size:14px; color:var(--ink); }
+.mp-checkbox-row input { accent-color:var(--apple-blue); width:16px; height:16px; vertical-align:-3px; margin-right:7px; }
+.mp-tooltip { display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border:1px solid currentColor; border-radius:50%; font-size:10px; cursor:help; color:var(--text-secondary); }
+.mp-result-tabs + .mp-verdict { margin-top:0; }
+.mp-benefits-inline { display:none; }
+.mp-benefits-card { display:flex; align-items:center; justify-content:space-between; gap:24px; padding:18px 20px; margin:0 0 28px; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
+.mp-benefits-title { color:var(--ink); font-size:16px; font-weight:600; margin:3px 0; }
+.mp-small-btn { height:34px; white-space:nowrap; }
+.mp-modal-backdrop { position:fixed; inset:0; z-index:20; display:grid; place-items:center; padding:20px; background:rgba(20,25,30,.42); backdrop-filter:blur(7px); }
+.mp-modal { position:relative; width:min(520px,100%); padding:30px; border-radius:22px; background:var(--surface); box-shadow:0 24px 70px rgba(0,0,0,.2); }
+.mp-modal-close { position:absolute; top:14px; right:16px; border:0; background:transparent; font-size:24px; color:var(--text-secondary); cursor:pointer; }
+.mp-modal-kicker { color:var(--apple-blue); font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; }
+.mp-modal h2 { margin:7px 0 6px; font-size:24px; color:var(--ink); }
+.mp-modal-sub { margin:0 0 22px; color:var(--text-secondary); font-size:13px; }
+.mp-toggle-row { display:flex; gap:9px; align-items:center; padding:13px 14px; border:1px solid var(--line); border-radius:10px; color:var(--ink); font-size:14px; }
+.mp-toggle-row input { accent-color:var(--apple-blue); }
+.mp-modal-fields { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:18px; }
+.mp-modal-section { padding:15px; border:1px solid var(--line); border-radius:12px; }
+.mp-modal-section-title { margin-bottom:10px; color:var(--ink); font-size:13px; font-weight:600; }
+.mp-modal-done { width:100%; margin-top:22px; justify-content:center; }
 .mp-section-title { font-family:var(--font); font-size:19px; font-weight:450; color:var(--ink); letter-spacing:-.5px; margin:44px auto 22px; text-align:center; }
 .mp-assumptions-toggle {
   display: inline-flex;

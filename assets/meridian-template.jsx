@@ -106,7 +106,20 @@ function downloadExcel(d, results) {
 /* ----------------------------------------------------------------------
    CALCULATION ENGINE
 ---------------------------------------------------------------------- */
-function simulate({ age, retirementAge, balance, contribution, annualSpend }) {
+function annualPublicBenefits(age, benefits = {}) {
+  if (!benefits.include) return 0;
+  const cppStart = Number(benefits.cppStartAge) || 65;
+  const oasStart = Number(benefits.oasStartAge) || 65;
+  const cppAt65 = Math.max(0, Number(benefits.cppMonthlyAt65) || 0);
+  const oasAt65 = Math.max(0, Number(benefits.oasMonthlyAt65) || 0);
+  const cppFactor = cppStart < 65 ? 0.64 : cppStart > 65 ? 1.42 : 1;
+  const oasFactor = oasStart > 65 ? 1.36 : 1;
+  const cpp = age >= cppStart ? cppAt65 * cppFactor * 12 : 0;
+  const oas = age >= oasStart ? oasAt65 * oasFactor * 12 : 0;
+  return (cpp + oas) * Math.pow(1 + ASSUMPTIONS.inflation, Math.max(0, age - 65));
+}
+
+function simulate({ age, retirementAge, balance, contribution, annualSpend, benefits }) {
   const { netReturn, inflation, lifeExpectancy } = ASSUMPTIONS;
   const startAge = Math.min(lifeExpectancy - 1, Math.max(18, Math.floor(Number(age) || 18)));
   let retireAge = Math.min(lifeExpectancy, Math.max(startAge + 1, Math.floor(Number(retirementAge) || startAge + 1)));
@@ -126,7 +139,8 @@ function simulate({ age, retirementAge, balance, contribution, annualSpend }) {
 
   let depletionAge = null;
   while (a < lifeExpectancy) {
-    bal = bal * (1 + netReturn) - spend;
+    const publicBenefits = annualPublicBenefits(a + 1, benefits);
+    bal = bal * (1 + netReturn) - Math.max(0, spend - publicBenefits);
     spend = spend * (1 + inflation);
     a += 1;
     if (bal <= 0 && depletionAge === null) {
@@ -410,7 +424,7 @@ function DottedProjection({ data, retirementAge, spending, sustainableSpend }) {
     setIndex(Math.max(0, Math.min(data.length-1, Math.round((position-72)/856*(data.length-1)))));
   };
   return <section className="mp-dot-chart" aria-label="Portfolio projection">
-    <div className="mp-dot-header"><h2>Portfolio outlook</h2><span className="mp-chart-unit">Projected balance · CAD</span></div>
+    <div className="mp-dot-header"><h2>Retirement Outlook</h2><span className="mp-chart-unit">Projected balance · CAD</span></div>
     <div className="mp-projection-readout" aria-live="polite">
       <span>Age {selected.age}</span>
       <span><i className="mp-key desired"/>Your target <strong>{fmt0(selected.desired)}</strong></span>
@@ -495,6 +509,11 @@ function RetirementApp() {
     tfsaBalance: 60000,
     tfsaContribution: 7000,
     desiredSpending: 80000,
+    includePublicBenefits: false,
+    cppStartAge: 65,
+    cppMonthlyAt65: 858,
+    oasStartAge: 65,
+    oasMonthlyAt65: 728,
     mortgageBalance: 250000,
     otherDebt: 0,
     existingLife: 250000,
@@ -513,7 +532,14 @@ function RetirementApp() {
     const balance = (Number(d.rrspBalance) || 0) + (Number(d.tfsaBalance) || 0);
     const age = Math.min(94, Math.max(18, Math.floor(Number(d.age) || 18)));
     const retirementAge = Math.min(95, Math.max(age + 1, Math.floor(Number(d.retirementAge) || age + 1)));
-    const params = { age, retirementAge, balance, contribution };
+    const benefits = {
+      include: Boolean(d.includePublicBenefits),
+      cppStartAge: d.cppStartAge,
+      cppMonthlyAt65: d.cppMonthlyAt65,
+      oasStartAge: d.oasStartAge,
+      oasMonthlyAt65: d.oasMonthlyAt65,
+    };
+    const params = { age, retirementAge, balance, contribution, benefits };
     const desiredSpend = Math.max(0, Number(d.desiredSpending) || 0);
     const desired = simulate({ ...params, annualSpend: desiredSpend });
     const sustainableSpend = findSustainableSpend(params);
@@ -535,6 +561,7 @@ function RetirementApp() {
       rrspRoom,
       insurance,
       retirementBalance: desired.series.find((p) => p.age === retirementAge)?.balance ?? 0,
+      benefits,
     };
   }, [d]);
 
@@ -905,17 +932,19 @@ function Results({ d, set, results, onBack, showAssumptions, setShowAssumptions 
   const sustainable = depletionAge === null;
   const [sent, setSent] = useState(false);
   const [leadStatus, setLeadStatus] = useState('');
+  const [activeTab, setActiveTab] = useState('retirement');
+  const [benefitsModalOpen, setBenefitsModalOpen] = useState(false);
 
   return (
     <div className="mp-step-content">
       <div className="mp-step-body">
-      <h1 className="mp-h1">Your future, in perspective.</h1>
-      <p className="mp-sub">
-        A projection based on your answers. A place to start.
-      </p>
-      <button className="mp-btn primary" type="button" onClick={() => downloadExcel(d, results)}>
-        Download Excel summary
-      </button>
+      <div className="mp-result-tabs" role="tablist" aria-label="Results sections">
+        {[['retirement', 'Retirement'], ['protection', 'Protection'], ['contact', 'Contact Advisor']].map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={activeTab === key} className={`mp-result-tab ${activeTab === key ? 'active' : ''}`} onClick={() => setActiveTab(key)}>{label}</button>
+        ))}
+      </div>
+
+      {activeTab === 'retirement' && <>
 
       <div className="mp-verdict">
         {sustainable ? (
@@ -953,6 +982,31 @@ function Results({ d, set, results, onBack, showAssumptions, setShowAssumptions 
         sustainableSpend={sustainableSpend}
       />
 
+      <div className="mp-section-title">CPP and OAS</div>
+      <div className="mp-card mp-benefits-inline" style={{ marginBottom: 24 }}>
+        <div className="mp-field">
+          <label><input type="checkbox" checked={Boolean(d.includePublicBenefits)} onChange={e => set("includePublicBenefits")(e.target.checked)} /> Include CPP and OAS in this projection</label><span className="mp-tooltip" title="Use the estimates from My Service Canada Account when available.">?</span>
+          <select style={{ display: "none" }} value={d.includePublicBenefits ? "yes" : "no"} onChange={e => set("includePublicBenefits")(e.target.value === "yes")}>
+            <option value="no">No — portfolio only</option>
+            <option value="yes">Yes — include estimated benefits</option>
+          </select>
+          <div className="mp-field-hint">Use your estimates from My Service Canada Account when available.</div>
+        </div>
+        {d.includePublicBenefits && <div className="mp-grid-2">
+          <SelectField label="CPP start age" value={d.cppStartAge} onChange={set("cppStartAge")} options={[60, 65, 70].map(v => ({ value: v, label: `Age ${v}` }))} />
+          <div className="mp-field"><label title="Default is an estimate; replace it with your statement amount.">CPP monthly amount at age 65 <span className="mp-tooltip">?</span></label><input type="number" min="0" step="1" value={d.cppMonthlyAt65} onChange={e => set("cppMonthlyAt65")(e.target.value)} /></div>
+          <SelectField label="OAS start age" value={d.oasStartAge} onChange={set("oasStartAge")} options={[65, 70].map(v => ({ value: v, label: `Age ${v}` }))} />
+          <div className="mp-field"><label title="Default is an estimate; replace it with your statement amount.">OAS monthly amount at age 65 <span className="mp-tooltip">?</span></label><input type="number" min="0" step="1" value={d.oasMonthlyAt65} onChange={e => set("oasMonthlyAt65")(e.target.value)} /></div>
+        </div>}
+        <div className="mp-card-note">Benefits reduce the amount withdrawn from the portfolio once each benefit begins. CPP/OAS are increased by the app’s 2% inflation assumption. This is an estimate, not an official entitlement calculation.</div>
+      </div>
+
+      <div className="mp-benefits-card">
+        <div><div className="mp-card-label">Public retirement income</div><div className="mp-benefits-title">{d.includePublicBenefits ? "CPP and OAS included" : "CPP and OAS not included"}</div><div className="mp-card-note">{d.includePublicBenefits ? `Starting CPP at ${d.cppStartAge} · OAS at ${d.oasStartAge}` : "Your portfolio funds the full spending target"}</div></div>
+        <button className="mp-btn ghost mp-small-btn" type="button" onClick={() => setBenefitsModalOpen(true)}>{d.includePublicBenefits ? "Edit" : "Add benefits"} <ArrowRight width={14} height={14} /></button>
+      </div>
+      {benefitsModalOpen && <div className="mp-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setBenefitsModalOpen(false); }}><section className="mp-modal" role="dialog" aria-modal="true" aria-labelledby="benefits-modal-title"><button className="mp-modal-close" type="button" onClick={() => setBenefitsModalOpen(false)}>×</button><div className="mp-modal-kicker">Retirement income</div><h2 id="benefits-modal-title">Add CPP and OAS</h2><p className="mp-modal-sub">Use your Service Canada estimates when available.</p><label className="mp-toggle-row"><input type="checkbox" checked={Boolean(d.includePublicBenefits)} onChange={e => set("includePublicBenefits")(e.target.checked)} /> Include CPP and OAS in this projection</label>{d.includePublicBenefits && <div className="mp-modal-fields"><div className="mp-modal-section"><div className="mp-modal-section-title">CPP</div><SelectField label="Start age" value={d.cppStartAge} onChange={set("cppStartAge")} options={[60, 65, 70].map(v => ({ value: v, label: `Age ${v}` }))} /><div className="mp-field"><label>Monthly amount at age 65</label><input className="mp-input" type="number" min="0" value={d.cppMonthlyAt65} onChange={e => set("cppMonthlyAt65")(e.target.value)} /></div></div><div className="mp-modal-section"><div className="mp-modal-section-title">OAS</div><SelectField label="Start age" value={d.oasStartAge} onChange={set("oasStartAge")} options={[65, 70].map(v => ({ value: v, label: `Age ${v}` }))} /><div className="mp-field"><label>Monthly amount at age 65</label><input className="mp-input" type="number" min="0" value={d.oasMonthlyAt65} onChange={e => set("oasMonthlyAt65")(e.target.value)} /></div></div></div>}<button className="mp-btn primary mp-modal-done" type="button" onClick={() => setBenefitsModalOpen(false)}>Save changes</button></section></div>}
+
       <div className="mp-section-title">Your savings</div>
       <div className="mp-cards">
         <div className="mp-card">
@@ -980,7 +1034,9 @@ function Results({ d, set, results, onBack, showAssumptions, setShowAssumptions 
         </div>
       </div>
 
-      <div className="mp-section-title">Protection gaps</div>
+      </>}
+
+      {activeTab === 'protection' && <>
       <div className="mp-cards">
         <div className="mp-card">
           <div className="mp-card-label">Term life shortfall</div>
@@ -1022,7 +1078,12 @@ function Results({ d, set, results, onBack, showAssumptions, setShowAssumptions 
         </div>
       )}
 
-      <div className="mp-assumptions">
+      <button className="mp-btn primary" type="button" onClick={() => downloadExcel(d, results)}>
+        Download Excel summary
+      </button>
+      </>}
+
+      {activeTab === 'retirement' && <div className="mp-assumptions">
         <button
           type="button"
           aria-expanded={showAssumptions}
@@ -1052,6 +1113,11 @@ function Results({ d, set, results, onBack, showAssumptions, setShowAssumptions 
                 <td>Inflation</td>
                 <td>2.0% / year</td>
                 <td>Long-run Bank of Canada target</td>
+              </tr>
+              <tr>
+                <td>CPP and OAS</td>
+                <td>{d.includePublicBenefits ? `User estimates; CPP age ${d.cppStartAge}, OAS age ${d.oasStartAge}` : "Not included"}</td>
+                <td>Selected benefits reduce portfolio withdrawals from their start age and are indexed at 2% / year</td>
               </tr>
               <tr>
                 <td>Planning horizon</td>
@@ -1086,15 +1152,15 @@ function Results({ d, set, results, onBack, showAssumptions, setShowAssumptions 
             </tbody>
           </table>
         )}
-      </div>
+      </div>}
 
-      <LeadCapture d={d} set={set} sent={sent} status={leadStatus} />
+      {activeTab === 'contact' && <LeadCapture d={d} set={set} sent={sent} status={leadStatus} />}
       </div>
       <div className="mp-nav">
         <button className="mp-btn ghost" type="button" onClick={onBack}>
           <ArrowLeft width={16} height={16} /> Edit my answers
         </button>
-        {!sent ? (
+        {!sent && activeTab === 'contact' ? (
           <button className="mp-btn primary" type="button" disabled={leadStatus === 'saving'} onClick={async () => {
             if (!d.name.trim() || !/^\S+@\S+\.\S+$/.test(d.email) || d.phone.trim().length < 7) {
               setLeadStatus('Please enter your name, a valid email, and a phone number.');
@@ -1121,6 +1187,10 @@ function Results({ d, set, results, onBack, showAssumptions, setShowAssumptions 
             }
           }}>
             Continue
+          </button>
+        ) : activeTab !== 'contact' ? (
+          <button className="mp-btn primary" type="button" onClick={() => setActiveTab(activeTab === 'retirement' ? 'protection' : 'contact')}>
+            {activeTab === 'retirement' ? 'View protection' : 'Talk with an advisor'} <ArrowRight width={16} height={16} />
           </button>
         ) : (
           <div className="mp-nav-spacer" />
