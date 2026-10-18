@@ -403,7 +403,7 @@ function SelectField({ label, hint, value, onChange, options }) {
   );
 }
 
-function DottedProjection({ data, retirementAge, spending, sustainableSpend }) {
+function DottedProjection({ data, retirementAge, spending, sustainableSpend, depletionAge }) {
   const retirementIdx = Math.max(0, data.findIndex((p) => p.age === retirementAge));
   const [index, setIndex] = useState(retirementIdx);
   useEffect(() => {
@@ -418,17 +418,22 @@ function DottedProjection({ data, retirementAge, spending, sustainableSpend }) {
   const x = i => 72 + i / Math.max(1, data.length - 1) * 856;
   const y = value => 418 - Math.max(0, value || 0) / max * 330;
   const retirementIndex = data.findIndex(p => p.age === retirementAge);
+  const accumulationPoints = data.slice(0, retirementIndex >= 0 ? retirementIndex + 1 : data.length).map((p, i) => `${x(i)},${y(p.desired)}`).join(' ');
+  const desiredRetirementPoints = data.slice(Math.max(0, retirementIndex)).map((p, i) => `${x(i + Math.max(0, retirementIndex))},${y(p.desired)}`).join(' ');
   const pointer = e => {
     const rect = e.currentTarget.getBoundingClientRect();
     const position = (e.clientX - rect.left) / rect.width * 960;
     setIndex(Math.max(0, Math.min(data.length-1, Math.round((position-72)/856*(data.length-1)))));
   };
   return <section className="mp-dot-chart" aria-label="Portfolio projection">
-    <div className="mp-dot-header"><h2>Retirement Outlook</h2><span className="mp-chart-unit">Projected balance · CAD</span></div>
     <div className="mp-projection-readout" aria-live="polite">
-      <span>Age {selected.age}</span>
-      <span><i className="mp-key desired"/>Your target <strong>{fmt0(selected.desired)}</strong></span>
-      <span><i className="mp-key sustainable"/>To age 95 <strong>{fmt0(selected.sustainable)}</strong></span>
+      <span className="mp-age-badge">Age<br />{selected.age}</span>
+      <span><i className="mp-key desired"/>Portfolio Value <strong>{fmt0(selected.desired)}</strong></span>
+      <span><i className="mp-key sustainable"/>Optimal Portfolio Value <strong>{fmt0(selected.sustainable)}</strong></span>
+    </div>
+    <div className="mp-outlook-status" aria-label="Retirement outcome">
+      <span className="mp-outlook-badge risk">{depletionAge === null ? "— · No projected depletion" : `Age ${depletionAge} · Money runs out at ${fmt0(spending)}/yr`}</span>
+      <span className="mp-outlook-badge good">Age 95 · Money runs out at {fmt0(sustainableSpend)}/yr</span>
     </div>
     <div className="mp-line-canvas" role="slider" tabIndex={0} aria-label="Explore both projected balances by age" aria-valuemin={data[0].age} aria-valuemax={data[data.length-1].age} aria-valuenow={selected.age} aria-valuetext={`Age ${selected.age}: your target ${fmt0(selected.desired)}, to age 95 ${fmt0(selected.sustainable)}`} onPointerMove={pointer} onPointerDown={pointer} onKeyDown={e => {
       const moves = {ArrowLeft:-1, ArrowDown:-1, ArrowRight:1, ArrowUp:1};
@@ -436,15 +441,20 @@ function DottedProjection({ data, retirementAge, spending, sustainableSpend }) {
       if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); setIndex(e.key === 'Home' ? 0 : data.length-1); }
     }}>
       <svg viewBox="0 0 960 470" aria-hidden="true">
-        {[0, .5, 1].map(f => <g key={f}><line x1="72" x2="928" y1={y(max*f)} y2={y(max*f)} stroke="#eeefec"/><text x="58" y={y(max*f)+4} textAnchor="end">{fmtCompact(max*f)}</text></g>)}
-        {retirementIndex >= 0 && <g><line x1={x(retirementIndex)} x2={x(retirementIndex)} y1="72" y2="418" stroke="#c7cbc5" strokeDasharray="4 5"/><text x={Math.min(880,x(retirementIndex)+8)} y="58">Retirement</text></g>}
-        {['sustainable', 'desired'].map(key => <polyline key={key} className={`mp-projection-line ${key}`} points={data.map((p,i)=>`${x(i)},${y(p[key])}`).join(' ')} fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="0.1 8"/>)}
+        {[0, .5, 1].map(f => <g key={f}><line x1="72" x2="928" y1={y(max*f)} y2={y(max*f)} stroke="#183329" opacity=".22"/><text x="58" y={y(max*f)+4} textAnchor="end" fill="#183329">{fmtCompact(max*f)}</text></g>)}
+        {retirementIndex > 0 && <text x={x(Math.max(0, Math.floor(retirementIndex / 2)))} y="58" textAnchor="middle" fill="#183329">Pre-retirement · your investment growth</text>}
+        {retirementIndex >= 0 && <g><line x1={x(retirementIndex)} x2={x(retirementIndex)} y1="72" y2="418" stroke="#c7cbc5" strokeDasharray="4 5"/><text x={Math.min(880,x(retirementIndex)+8)} y="58">Retirement - let your investments work for you</text></g>}
+        <line x1="72" x2="928" y1="418" y2="418" stroke="#183329" strokeWidth="1.5"/>
+        <line x1="72" x2="72" y1="72" y2="418" stroke="#183329" strokeWidth="1.5"/>
+        <polyline className="mp-projection-line sustainable" points={data.map((p,i)=>`${x(i)},${y(p.sustainable)}`).join(' ')} fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 8"/>
+        <polyline className="mp-projection-line accumulation" points={accumulationPoints} fill="none" stroke="#183329" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+        <polyline className="mp-projection-line desired" points={desiredRetirementPoints} fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 8"/>
         <line x1={x(index)} x2={x(index)} y1="84" y2="418" stroke="#adb6be" strokeWidth="1" opacity=".5"/>
         {['sustainable','desired'].map(key => <circle key={key} className={`mp-projection-marker ${key}`} cx={x(index)} cy={y(selected[key])} r={5} fill="white" strokeWidth="2.5"/>)}
-        {[0, Math.round((data.length-1)/4), Math.round((data.length-1)/2), Math.round((data.length-1)*3/4), data.length-1].filter((n,i,a)=>a.indexOf(n)===i).map(i => <text key={i} x={x(i)} y="452" textAnchor="middle">{data[i].age}</text>)}
+        {[0, Math.round((data.length-1)/4), Math.round((data.length-1)/2), Math.round((data.length-1)*3/4), data.length-1].filter((n,i,a)=>a.indexOf(n)===i).map(i => <text key={i} x={x(i)} y="452" textAnchor="middle" fill="#183329">{data[i].age}</text>)}
       </svg>
     </div>
-    <div className="mp-chart-legend"><span><i className="mp-key desired"/>Your target · {fmt0(spending)}/year</span><span><i className="mp-key sustainable"/>To age 95 · {fmt0(sustainableSpend)}/year</span></div>
+    <div className="mp-chart-legend"><span><i className="mp-key desired"/>Your Current Spending Target · {fmt0(spending)}/year</span><span><i className="mp-key sustainable"/>Your Optimal Spending Target · {fmt0(sustainableSpend)}/year</span></div>
   </section>;
 }
 
@@ -647,6 +657,7 @@ function RetirementApp() {
                   set={set}
                   results={results}
                   onBack={goBack}
+                  onSavings={() => goTo(2)}
                   showAssumptions={showAssumptions}
                   setShowAssumptions={setShowAssumptions}
                 />
@@ -926,7 +937,7 @@ function StepProtection({ d, set, onNext, onBack }) {
 /* ----------------------------------------------------------------------
    RESULTS
 ---------------------------------------------------------------------- */
-function Results({ d, set, results, onBack, showAssumptions, setShowAssumptions }) {
+function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowAssumptions }) {
   const { chartData, depletionAge, sustainableSpend, rrspRoom, insurance } =
     results;
   const sustainable = depletionAge === null;
@@ -934,9 +945,10 @@ function Results({ d, set, results, onBack, showAssumptions, setShowAssumptions 
   const [leadStatus, setLeadStatus] = useState('');
   const [activeTab, setActiveTab] = useState('retirement');
   const [benefitsModalOpen, setBenefitsModalOpen] = useState(false);
+  const [showProtectionAssumptions, setShowProtectionAssumptions] = useState(true);
 
   return (
-    <div className="mp-step-content">
+    <div className={`mp-step-content mp-results-${activeTab}`}>
       <div className="mp-step-body">
       <div className="mp-result-tabs" role="tablist" aria-label="Results sections">
         {[['retirement', 'Retirement'], ['protection', 'Protection'], ['contact', 'Contact Advisor']].map(([key, label]) => (
@@ -946,43 +958,14 @@ function Results({ d, set, results, onBack, showAssumptions, setShowAssumptions 
 
       {activeTab === 'retirement' && <>
 
-      <div className="mp-verdict">
-        {sustainable ? (
-          <>
-            <div style={{ fontSize: 13, color: "#727b75" }}>
-              At {fmt0(d.desiredSpending)}/year after tax, your plan
-            </div>
-            <div className="mp-verdict-number">lasts to age 95</div>
-            <div style={{ fontSize: 14, color: "#727b75" }}>
-              Projected under the assumptions below.
-            </div>
-          </>
-        ) : (
-          <>
-            <div style={{ fontSize: 13, color: "#727b75" }}>
-              At {fmt0(d.desiredSpending)}/year after tax, your portfolio is
-              projected to run out around
-            </div>
-            <div className="mp-verdict-number">age {depletionAge}</div>
-            <div style={{ fontSize: 14, color: "#727b75" }}>
-              An estimated inflation-adjusted budget of{" "}
-              <strong style={{ color: "#5b708b" }}>
-                {fmt0(sustainableSpend)}
-              </strong>{" "}
-              per year is projected to last to age 95.
-            </div>
-          </>
-        )}
-      </div>
-
       <DottedProjection
         data={chartData}
         retirementAge={Math.min(95, Math.max((Number(d.age) || 18) + 1, Number(d.retirementAge) || 65))}
         spending={Number(d.desiredSpending) || 0}
         sustainableSpend={sustainableSpend}
+        depletionAge={depletionAge}
       />
 
-      <div className="mp-section-title">CPP and OAS</div>
       <div className="mp-card mp-benefits-inline" style={{ marginBottom: 24 }}>
         <div className="mp-field">
           <label><input type="checkbox" checked={Boolean(d.includePublicBenefits)} onChange={e => set("includePublicBenefits")(e.target.checked)} /> Include CPP and OAS in this projection</label><span className="mp-tooltip" title="Use the estimates from My Service Canada Account when available.">?</span>
@@ -1002,13 +985,18 @@ function Results({ d, set, results, onBack, showAssumptions, setShowAssumptions 
       </div>
 
       <div className="mp-benefits-card">
-        <div><div className="mp-card-label">Public retirement income</div><div className="mp-benefits-title">{d.includePublicBenefits ? "CPP and OAS included" : "CPP and OAS not included"}</div><div className="mp-card-note">{d.includePublicBenefits ? `Starting CPP at ${d.cppStartAge} · OAS at ${d.oasStartAge}` : "Your portfolio funds the full spending target"}</div></div>
-        <button className="mp-btn ghost mp-small-btn" type="button" onClick={() => setBenefitsModalOpen(true)}>{d.includePublicBenefits ? "Edit" : "Add benefits"} <ArrowRight width={14} height={14} /></button>
+        <label className="mp-benefits-select-label" htmlFor="public-benefits">Public retirement income</label>
+        <select id="public-benefits" className="mp-benefits-select" value={!d.includePublicBenefits ? "none" : `${d.cppStartAge}-${d.oasStartAge}`} onChange={e => { const [cpp, oas] = e.target.value.split("-"); const included = e.target.value !== "none"; set("includePublicBenefits")(included); if (cpp) set("cppStartAge")(Number(cpp)); if (oas) set("oasStartAge")(Number(oas)); if (included) setBenefitsModalOpen(true); }}>
+          <option value="none">Without CPP and OAS</option>
+          <option value="60-65">CPP at 60 and OAS at 65</option>
+          <option value="65-65">CPP at 65 and OAS at 65</option>
+          <option value="70-65">CPP at 70 and OAS at 65</option>
+        </select>
       </div>
       {benefitsModalOpen && <div className="mp-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setBenefitsModalOpen(false); }}><section className="mp-modal" role="dialog" aria-modal="true" aria-labelledby="benefits-modal-title"><button className="mp-modal-close" type="button" onClick={() => setBenefitsModalOpen(false)}>×</button><div className="mp-modal-kicker">Retirement income</div><h2 id="benefits-modal-title">Add CPP and OAS</h2><p className="mp-modal-sub">Use your Service Canada estimates when available.</p><label className="mp-toggle-row"><input type="checkbox" checked={Boolean(d.includePublicBenefits)} onChange={e => set("includePublicBenefits")(e.target.checked)} /> Include CPP and OAS in this projection</label>{d.includePublicBenefits && <div className="mp-modal-fields"><div className="mp-modal-section"><div className="mp-modal-section-title">CPP</div><SelectField label="Start age" value={d.cppStartAge} onChange={set("cppStartAge")} options={[60, 65, 70].map(v => ({ value: v, label: `Age ${v}` }))} /><div className="mp-field"><label>Monthly amount at age 65</label><input className="mp-input" type="number" min="0" value={d.cppMonthlyAt65} onChange={e => set("cppMonthlyAt65")(e.target.value)} /></div></div><div className="mp-modal-section"><div className="mp-modal-section-title">OAS</div><SelectField label="Start age" value={d.oasStartAge} onChange={set("oasStartAge")} options={[65, 70].map(v => ({ value: v, label: `Age ${v}` }))} /><div className="mp-field"><label>Monthly amount at age 65</label><input className="mp-input" type="number" min="0" value={d.oasMonthlyAt65} onChange={e => set("oasMonthlyAt65")(e.target.value)} /></div></div></div>}<button className="mp-btn primary mp-modal-done" type="button" onClick={() => setBenefitsModalOpen(false)}>Save changes</button></section></div>}
 
       <div className="mp-section-title">Your savings</div>
-      <div className="mp-cards">
+      <div className="mp-cards mp-savings-cards">
         <div className="mp-card">
           <div className="mp-card-label">RRSP room / year</div>
           <div className="mp-card-value">{fmt0(rrspRoom)}</div>
@@ -1023,16 +1011,8 @@ function Results({ d, set, results, onBack, showAssumptions, setShowAssumptions 
             2026 CRA dollar limit. Your unused room may be higher.
           </div>
         </div>
-        <div className="mp-card">
-          <div className="mp-card-label">Projected at retirement</div>
-          <div className="mp-card-value">
-            {fmtCompact(results.retirementBalance || 0)}
-          </div>
-          <div className="mp-card-note">
-            RRSP + TFSA at age {d.retirementAge}, in future dollars.
-          </div>
-        </div>
       </div>
+      <p className="mp-savings-link-note">Want to include different contribution amounts? <button type="button" onClick={onSavings}>Update them in Savings <ArrowRight width={13} height={13} /></button></p>
 
       </>}
 
@@ -1077,6 +1057,17 @@ function Results({ d, set, results, onBack, showAssumptions, setShowAssumptions 
           </div>
         </div>
       )}
+
+      <div className="mp-assumptions mp-protection-assumptions">
+        <button type="button" aria-expanded={showProtectionAssumptions} className="mp-assumptions-toggle" onClick={() => setShowProtectionAssumptions(!showProtectionAssumptions)}>
+          <Info width={14} height={14} /> How we calculated this {showProtectionAssumptions ? <ChevronUp width={14} height={14} /> : <ChevronDown width={14} height={14} />}
+        </button>
+        {showProtectionAssumptions && <table className="mp-assum-table"><thead><tr><th>Assumption</th><th>Value</th><th>Why</th></tr></thead><tbody>
+          <tr><td>Life insurance need</td><td>~85% of after-tax income × years to cover, plus debt</td><td>Income-replacement approach, net of liquid assets</td></tr>
+          <tr><td>Disability need</td><td>65% of pre-tax income</td><td>Typical group/individual replacement ratio</td></tr>
+          <tr><td>Critical illness need</td><td>1x after-tax income</td><td>Covers a recovery-period income gap and added costs</td></tr>
+        </tbody></table>}
+      </div>
 
       <button className="mp-btn primary" type="button" onClick={() => downloadExcel(d, results)}>
         Download Excel summary
