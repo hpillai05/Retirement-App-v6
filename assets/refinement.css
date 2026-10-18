@@ -944,3 +944,21 @@ html[data-theme="dark"] .mp-line-canvas line[stroke="#c7cbc5"],
     backdrop-filter: none;
   }
 }
+.mp-results-contact .mp-lead { text-align:left; }
+
+@media (max-width:700px) {
+  .mp-results-retirement .mp-projection-readout { grid-template-columns:1fr; gap:10px; min-height:0; padding:12px; }
+  .mp-results-retirement .mp-projection-readout > .mp-age-badge { position:static; grid-column:1!important; width:100%; min-height:74px; padding:4px 8px; font-size:32px; }
+  .mp-results-retirement .mp-projection-readout > span:nth-child(2),
+  .mp-results-retirement .mp-projection-readout > span:nth-child(3) { grid-column:1; min-height:32px; }
+  .mp-results-retirement .mp-outlook-status { grid-template-columns:1fr; gap:8px; padding:0 12px 12px; }
+  .mp-results-retirement .mp-outlook-status::before { display:none; }
+  .mp-results-retirement .mp-outlook-status .risk,
+  .mp-results-retirement .mp-outlook-status .good { grid-column:1; width:100%; }
+  .mp-results-retirement .mp-line-canvas { width:100%; overflow:hidden; }
+  .mp-results-retirement .mp-phase-label { font-size:9px; }
+  .mp-results-retirement .mp-chart-legend { grid-template-columns:1fr; gap:8px; }
+  .mp-results-retirement .mp-chart-legend::before { display:none; }
+  .mp-results-retirement .mp-chart-legend>span:first-of-type,
+  .mp-results-retirement .mp-chart-legend>span:last-of-type { grid-column:1; }
+}

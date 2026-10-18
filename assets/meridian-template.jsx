@@ -442,8 +442,8 @@ function DottedProjection({ data, retirementAge, spending, sustainableSpend, dep
     }}>
       <svg viewBox="0 0 960 470" aria-hidden="true">
         {[0, .5, 1].map(f => <g key={f}><line x1="72" x2="928" y1={y(max*f)} y2={y(max*f)} stroke="#183329" opacity=".22"/><text x="58" y={y(max*f)+4} textAnchor="end" fill="#183329">{fmtCompact(max*f)}</text></g>)}
-        {retirementIndex > 0 && <text x={x(Math.max(0, Math.floor(retirementIndex / 2)))} y="58" textAnchor="middle" fill="#183329">Pre-retirement · your investment growth</text>}
-        {retirementIndex >= 0 && <g><line x1={x(retirementIndex)} x2={x(retirementIndex)} y1="72" y2="418" stroke="#c7cbc5" strokeDasharray="4 5"/><text x={Math.min(880,x(retirementIndex)+8)} y="58">Retirement - let your investments work for you</text></g>}
+        {retirementIndex > 0 && <text className="mp-phase-label" x={x(Math.max(0, Math.floor(retirementIndex / 2)))} y="58" textAnchor="middle" fill="#183329">Pre-retirement</text>}
+        {retirementIndex >= 0 && <g><line x1={x(retirementIndex)} x2={x(retirementIndex)} y1="72" y2="418" stroke="#c7cbc5" strokeDasharray="4 5"/><text className="mp-phase-label" x={Math.min(880,x(retirementIndex)+8)} y="58">Retirement</text></g>}
         <line x1="72" x2="928" y1="418" y2="418" stroke="#183329" strokeWidth="1.5"/>
         <line x1="72" x2="72" y1="72" y2="418" stroke="#183329" strokeWidth="1.5"/>
         <polyline className="mp-projection-line sustainable" points={data.map((p,i)=>`${x(i)},${y(p.sustainable)}`).join(' ')} fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 8"/>
