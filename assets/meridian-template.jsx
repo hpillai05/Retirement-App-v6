@@ -58,6 +58,21 @@ const ASSUMPTIONS = {
   disabilityReplacement: 0.65,
 };
 
+const PORTFOLIO_ETFS = [
+  { ticker: "ZSP", name: "BMO S&P 500 Index ETF", provider: "BMO", mer: "0.08%" },
+  { ticker: "ZCN", name: "BMO S&P/TSX Capped Composite ETF", provider: "BMO", mer: "0.05%" },
+  { ticker: "ZAG", name: "BMO Aggregate Bond Index ETF", provider: "BMO", mer: "0.08%" },
+  { ticker: "TEC", name: "TD Global Technology Leaders ETF", provider: "TD", mer: "0.39%" },
+  { ticker: "TTP", name: "TD U.S. Equity CAD Hedged ETF", provider: "TD", mer: "0.28%" },
+  { ticker: "TDB", name: "TD Canadian Aggregate Bond ETF", provider: "TD", mer: "0.20%" },
+  { ticker: "SLGI", name: "Sun Life Global Equity ETF+ Portfolio", provider: "Sun Life", mer: "0.80%" },
+  { ticker: "SLCD", name: "Sun Life Canadian Equity ETF+ Portfolio", provider: "Sun Life", mer: "0.80%" },
+  { ticker: "SLFI", name: "Sun Life Fixed Income ETF+ Portfolio", provider: "Sun Life", mer: "0.74%" },
+  { ticker: "XIC", name: "iShares Core S&P/TSX Capped Composite ETF", provider: "iShares", mer: "0.06%" },
+  { ticker: "XUU", name: "iShares Core S&P U.S. Total Market ETF", provider: "iShares", mer: "0.22%" },
+  { ticker: "XBB", name: "iShares Core Canadian Universe Bond ETF", provider: "iShares", mer: "0.10%" },
+];
+
 const fmt0 = (n) =>
   new Intl.NumberFormat("en-CA", {
     style: "currency",
@@ -937,6 +952,41 @@ function StepProtection({ d, set, onNext, onBack }) {
 /* ----------------------------------------------------------------------
    RESULTS
 ---------------------------------------------------------------------- */
+function PortfolioBuilder() {
+  const portfolioColors = ["#879f3d", "#5f8f8a", "#c98b55", "#7c78a8", "#c76565", "#4d7894", "#a7a04f", "#9b6f8f"];
+  const [portfolioAmount, setPortfolioAmount] = useState(10000);
+  const [holdings, setHoldings] = useState([]);
+  const [provider, setProvider] = useState("All providers");
+  const [allocationError, setAllocationError] = useState("");
+  const total = holdings.reduce((sum, item) => sum + (Number(item.allocation) || 0), 0);
+  const amount = Math.max(0, Number(portfolioAmount) || 0);
+  const weightedMer = holdings.reduce((sum, item) => { const etf = PORTFOLIO_ETFS.find(fund => fund.ticker === item.ticker); return sum + (Number(item.allocation) || 0) * parseFloat(etf?.mer || 0); }, 0) / 100;
+  const addETF = (ticker) => {
+    if (holdings.some(item => item.ticker === ticker)) return;
+    setHoldings(prev => [...prev, { ticker, allocation: 0 }]);
+  };
+  const setAllocation = (ticker, value) => setHoldings(prev => {
+    const requested = Math.max(0, Number(value) || 0);
+    const otherTotal = prev.reduce((sum, item) => item.ticker === ticker ? sum : sum + (Number(item.allocation) || 0), 0);
+    const maximum = Math.max(0, 100 - otherTotal);
+    if (requested > maximum) window.alert("Portfolio allocations cannot go above 100%.");
+    setAllocationError(requested > maximum ? "Portfolio allocations cannot go above 100%." : "");
+    return prev.map(item => item.ticker === ticker ? { ...item, allocation: Math.min(requested, maximum) } : item);
+  });
+  const removeETF = (ticker) => setHoldings(prev => prev.filter(item => item.ticker !== ticker));
+  const filtered = PORTFOLIO_ETFS.filter(etf => provider === "All providers" || etf.provider === provider);
+  let pieOffset = 0;
+  const pieStops = holdings.map((item, index) => { const start = pieOffset; pieOffset += Math.max(0, Number(item.allocation) || 0); return `${portfolioColors[index % portfolioColors.length]} ${start}% ${Math.min(pieOffset, 100)}%`; });
+  const pie = total > 0 ? `conic-gradient(${pieStops.join(", ")}, #e4ebe5 ${Math.min(total,100)}% 100%)` : "#e4ebe5";
+  return <div className="mp-portfolio-builder">
+    <div className="mp-portfolio-intro"><div><div className="mp-section-kicker">Build your mix</div><h2>Portfolio Construction</h2><p>Drag ETFs into your portfolio, then set the percentage you want each holding to represent.</p></div><div className="mp-portfolio-amount"><label htmlFor="portfolio-amount">Total portfolio amount</label><div className="mp-money-input"><span>$</span><input id="portfolio-amount" type="number" min="0" step="100" value={portfolioAmount} onChange={e => setPortfolioAmount(e.target.value)} /></div></div></div>
+    <div className="mp-portfolio-layout">
+      <aside className="mp-etf-library"><div className="mp-library-heading"><span>ETF library</span><span>{filtered.length}</span></div><select value={provider} onChange={e => setProvider(e.target.value)} aria-label="Filter ETFs by provider"><option>All providers</option><option>BMO</option><option>TD</option><option>Sun Life</option><option>iShares</option></select><div className="mp-etf-list">{filtered.map(etf => <button key={etf.ticker} type="button" draggable onDragStart={e => e.dataTransfer.setData("text/plain", etf.ticker)} onClick={() => addETF(etf.ticker)} className={`mp-etf-item ${holdings.some(item => item.ticker === etf.ticker) ? "added" : ""}`}><span className="mp-etf-ticker">{etf.ticker}</span><span><strong>{etf.name}</strong><small>{etf.provider} · MER {etf.mer} · Drag or click to add</small></span><ArrowRight width={13} height={13} /></button>)}</div></aside>
+      <section className="mp-portfolio-workspace"><div className="mp-pie-stage" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); addETF(e.dataTransfer.getData("text/plain")); }}><div className="mp-allocation-pie" style={{ background: pie }}><div><strong>{Math.round(total)}%</strong><span>allocated</span></div></div><div className="mp-pie-hint">Drop an ETF here to add it</div></div><div className="mp-holdings"><div className="mp-holdings-heading"><span>Your portfolio</span><span>{Math.round(total)} / 100%</span></div><div className="mp-portfolio-mer-row"><i />Weighted average MER {weightedMer.toFixed(2)}%</div>{holdings.length === 0 ? <div className="mp-empty-holdings">Your selected ETFs will appear here.</div> : holdings.map((item, index) => { const etf = PORTFOLIO_ETFS.find(fund => fund.ticker === item.ticker); return <div className="mp-holding-row" key={item.ticker}><div className="mp-holding-name"><i style={{ background: portfolioColors[index % portfolioColors.length] }} /><span><strong>{etf.ticker}</strong><small>{etf.name} · MER {etf.mer}</small></span></div><label><input type="number" min="0" max="100" step="1" value={item.allocation} onChange={e => setAllocation(item.ticker, e.target.value)} />%</label><strong className="mp-holding-dollar">{fmt0(amount * (Number(item.allocation) || 0) / 100)}</strong><button type="button" aria-label={`Remove ${etf.ticker}`} onClick={() => removeETF(etf.ticker)}>×</button></div>; })}</div><div className={`mp-portfolio-complete ${Math.round(total * 100) === 10000 ? "complete" : ""}`}>{Math.round(total * 100) === 10000 ? "Your portfolio is now 100% allocated." : `${Math.max(0, 100 - total).toFixed(total % 1 ? 1 : 0)}% remaining to allocate`}</div></section>
+    </div>
+  </div>;
+}
+
 function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowAssumptions }) {
   const { chartData, depletionAge, sustainableSpend, rrspRoom, insurance } =
     results;
@@ -951,7 +1001,7 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
     <div className={`mp-step-content mp-results-${activeTab}`}>
       <div className="mp-step-body">
       <div className="mp-result-tabs" role="tablist" aria-label="Results sections">
-        {[['retirement', 'Retirement'], ['protection', 'Protection'], ['contact', 'Contact Advisor']].map(([key, label]) => (
+        {[['retirement', 'Retirement'], ['protection', 'Protection'], ['portfolio', 'Portfolio Construction'], ['contact', 'Contact Advisor']].map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={activeTab === key} className={`mp-result-tab ${activeTab === key ? 'active' : ''}`} onClick={() => setActiveTab(key)}>{label}</button>
         ))}
       </div>
@@ -1145,6 +1195,7 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
         )}
       </div>}
 
+      {activeTab === 'portfolio' && <PortfolioBuilder />}
       {activeTab === 'contact' && <LeadCapture d={d} set={set} sent={sent} status={leadStatus} />}
       </div>
       <div className="mp-nav">
