@@ -11,11 +11,15 @@ current-year figures (e.g. this year's actual RRSP dollar limit), update the con
 - **Net investment return:** 4.25%/year (conservative diversified-portfolio estimate).
 - **Inflation:** 2.0%/year (long-run Bank of Canada target).
 - **Planning horizon:** age 95.
-- **Accumulation phase:** balance compounds at the net return and adds the user's annual
-  RRSP + TFSA contributions each year until their stated retirement age.
-- **Decumulation phase:** balance compounds at the net return, then the user's desired
-  after-tax annual spend (inflated each year) is withdrawn, less any selected CPP/OAS
-  income. If balance hits zero before age 95, that age is the "depletion age."
+- **Accumulation phase:** RRSP, non-registered, and TFSA balances compound separately at
+  the net return and receive their corresponding annual contributions until retirement.
+- **Decumulation phase:** each account compounds separately, then withdrawals are made in
+  the selected order (default: non-registered, RRSP, TFSA) to fund the user's desired
+  after-tax annual spend. RRSP withdrawals are grossed up for the assumed retirement tax
+  rate; TFSA withdrawals are tax-free; non-registered withdrawals tax only the estimated
+  gain portion multiplied by the 50% capital-gains inclusion assumption. CPP/OAS are
+  reduced by the same simplified retirement tax rate before reducing the portfolio need.
+  If the accounts cannot fund the required net spending, that age is the "depletion age."
 - **CPP/OAS:** optional user estimates. CPP can begin at 60, 65, or 70; the model uses
   64%, 100%, or 142% of the user's CPP-at-65 estimate. OAS can begin at 65 or 70; the
   model uses 100% or 136% of the user's OAS-at-65 estimate. Selected benefits are

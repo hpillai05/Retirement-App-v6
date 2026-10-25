@@ -53,6 +53,8 @@ const ASSUMPTIONS = {
   rrspPct: 0.18,
   rrspMax: 33810, // CRA RRSP dollar limit for 2026
   tfsaAnnual: 7000, // CRA TFSA dollar limit for 2026
+  capitalGainsInclusionRate: 0.5,
+  defaultRetirementTaxRate: 0.2,
   afterTaxFactor: 0.74,
   subsistenceRate: 0.15,
   disabilityReplacement: 0.65,
@@ -99,7 +101,7 @@ function downloadExcel(d, results) {
     ["Age", d.age], ["Retirement age", d.retirementAge], ["Province", d.province], ["Dependents", d.dependents], ["Annual income", fmt0(d.income)], ["Estate planning interest", d.wantsEstatePlanning ? "Yes" : "No"]
   ].map(([label, value]) => excelRow(label, value))];
   const savings = ["<Row><Cell ss:MergeAcross=\"1\" ss:StyleID=\"title\"><Data ss:Type=\"String\">Savings &amp; goals</Data></Cell></Row>", ...[
-    ["RRSP balance", fmt0(d.rrspBalance)], ["RRSP annual contribution", fmt0(d.rrspContribution)], ["TFSA balance", fmt0(d.tfsaBalance)], ["TFSA annual contribution", fmt0(d.tfsaContribution)], ["Desired annual spending", fmt0(d.desiredSpending)], ["RRSP room / year", fmt0(rrspRoom)], ["Projected balance at retirement", fmt0(retirementBalance)]
+    ["RRSP balance", fmt0(d.rrspBalance)], ["RRSP annual contribution", fmt0(d.rrspContribution)], ["Non-registered balance", fmt0(d.nonRegisteredBalance)], ["Non-registered annual contribution", fmt0(d.nonRegisteredContribution)], ["Non-registered cost base", fmt0(d.nonRegisteredCostBase)], ["TFSA balance", fmt0(d.tfsaBalance)], ["TFSA annual contribution", fmt0(d.tfsaContribution)], ["Withdrawal priority", d.withdrawalPriority], ["Retirement tax rate", `${d.retirementTaxRate || Math.round(defaultRetirementTaxRate(d.province) * 100)}%`], ["Desired annual spending", fmt0(d.desiredSpending)], ["RRSP room / year", fmt0(rrspRoom)], ["Projected balance at retirement", fmt0(retirementBalance)]
   ].map(([label, value]) => excelRow(label, value))];
   const protection = ["<Row><Cell ss:MergeAcross=\"1\" ss:StyleID=\"title\"><Data ss:Type=\"String\">Protection</Data></Cell></Row>", ...[
     ["Mortgage balance", fmt0(d.mortgageBalance)], ["Other debt", fmt0(d.otherDebt)], ["Existing life coverage", fmt0(d.existingLife)], ["Existing disability coverage / month", fmt0(d.existingDisability)], ["Existing critical illness coverage", fmt0(d.existingCI)], ["Term life shortfall", fmt0(insurance.lifeGap), insurance.lifeGap > 0 ? "shortfall" : "surplus"], ["Disability shortfall / month", fmt0(insurance.disabilityGap), insurance.disabilityGap > 0 ? "shortfall" : "surplus"], ["Critical illness shortfall", fmt0(insurance.ciGap), insurance.ciGap > 0 ? "shortfall" : "surplus"]
@@ -134,38 +136,111 @@ function annualPublicBenefits(age, benefits = {}) {
   return (cpp + oas) * Math.pow(1 + ASSUMPTIONS.inflation, Math.max(0, age - 65));
 }
 
-function simulate({ age, retirementAge, balance, contribution, annualSpend, benefits }) {
+const RETIREMENT_TAX_RATES = {
+  AB: 0.23, BC: 0.22, MB: 0.23, NB: 0.24, NL: 0.24,
+  NS: 0.24, ON: 0.20, PE: 0.24, QC: 0.23, SK: 0.22,
+};
+
+function defaultRetirementTaxRate(province) {
+  return RETIREMENT_TAX_RATES[province] || ASSUMPTIONS.defaultRetirementTaxRate;
+}
+
+const WITHDRAWAL_ORDERS = {
+  taxAware: ["nonRegistered", "rrsp", "tfsa"],
+  tfsaFirst: ["tfsa", "nonRegistered", "rrsp"],
+  rrspFirst: ["rrsp", "nonRegistered", "tfsa"],
+};
+
+function simulate({ age, retirementAge, balance, contribution, accounts, contributions, annualSpend, benefits, retirementTaxRate, nonRegisteredCostBase, withdrawalPriority }) {
   const { netReturn, inflation, lifeExpectancy } = ASSUMPTIONS;
   const startAge = Math.min(lifeExpectancy - 1, Math.max(18, Math.floor(Number(age) || 18)));
   let retireAge = Math.min(lifeExpectancy, Math.max(startAge + 1, Math.floor(Number(retirementAge) || startAge + 1)));
   const series = [];
-  let bal = Math.max(0, Number(balance) || 0);
-  const annualContribution = Math.max(0, Number(contribution) || 0);
+  const accountBalances = {
+    rrsp: Math.max(0, Number(accounts?.rrsp ?? balance) || 0),
+    nonRegistered: Math.max(0, Number(accounts?.nonRegistered) || 0),
+    tfsa: Math.max(0, Number(accounts?.tfsa) || 0),
+  };
+  const annualContributions = {
+    rrsp: Math.max(0, Number(contributions?.rrsp ?? contribution) || 0),
+    nonRegistered: Math.max(0, Number(contributions?.nonRegistered) || 0),
+    tfsa: Math.max(0, Number(contributions?.tfsa) || 0),
+  };
+  let nonRegisteredBasis = Math.min(accountBalances.nonRegistered, Math.max(0, Number(nonRegisteredCostBase) || 0));
+  const taxRate = Math.max(0, Math.min(0.6, Number(retirementTaxRate) || ASSUMPTIONS.defaultRetirementTaxRate));
+  const inclusionRate = ASSUMPTIONS.capitalGainsInclusionRate;
+  const order = WITHDRAWAL_ORDERS[withdrawalPriority] || WITHDRAWAL_ORDERS.taxAware;
+  const totalBalance = () => Object.values(accountBalances).reduce((sum, value) => sum + Math.max(0, value), 0);
+  const snapshot = (extra = {}) => ({
+    accounts: { ...accountBalances },
+    ...extra,
+  });
   let spend = Math.max(0, Number(annualSpend) || 0);
   let a = startAge;
 
-  series.push({ age: a, balance: Math.round(bal) });
+  series.push({ age: a, balance: Math.round(totalBalance()), ...snapshot({ withdrawals: { rrsp: 0, nonRegistered: 0, tfsa: 0 }, withdrawalTax: 0, taxBreakdown: { rrsp: 0, nonRegistered: 0, publicBenefits: 0 } }) });
 
   while (a < retireAge) {
-    bal = bal * (1 + netReturn) + annualContribution;
+    accountBalances.rrsp = accountBalances.rrsp * (1 + netReturn) + annualContributions.rrsp;
+    accountBalances.nonRegistered = accountBalances.nonRegistered * (1 + netReturn) + annualContributions.nonRegistered;
+    accountBalances.tfsa = accountBalances.tfsa * (1 + netReturn) + annualContributions.tfsa;
+    nonRegisteredBasis += annualContributions.nonRegistered;
     a += 1;
-    series.push({ age: a, balance: Math.round(Math.max(0, bal)) });
+    series.push({ age: a, balance: Math.round(totalBalance()), ...snapshot({ withdrawals: { rrsp: 0, nonRegistered: 0, tfsa: 0 }, withdrawalTax: 0, taxBreakdown: { rrsp: 0, nonRegistered: 0, publicBenefits: 0 } }) });
   }
 
   let depletionAge = null;
   while (a < lifeExpectancy) {
+    accountBalances.rrsp *= 1 + netReturn;
+    accountBalances.nonRegistered *= 1 + netReturn;
+    accountBalances.tfsa *= 1 + netReturn;
     const publicBenefits = annualPublicBenefits(a + 1, benefits);
-    bal = bal * (1 + netReturn) - Math.max(0, spend - publicBenefits);
+    const netPublicBenefits = publicBenefits * (1 - taxRate);
+    let remaining = Math.max(0, spend - netPublicBenefits);
+    const withdrawals = { rrsp: 0, nonRegistered: 0, tfsa: 0 };
+    const taxBreakdown = { rrsp: 0, nonRegistered: 0, publicBenefits: publicBenefits - netPublicBenefits };
+
+    for (const account of order) {
+      if (remaining <= 0) break;
+      const available = Math.max(0, accountBalances[account]);
+      if (!available) continue;
+      if (account === "rrsp") {
+        const grossNeeded = remaining / Math.max(0.01, 1 - taxRate);
+        const gross = Math.min(available, grossNeeded);
+        withdrawals.rrsp = gross;
+        taxBreakdown.rrsp += gross * taxRate;
+        remaining -= gross * (1 - taxRate);
+        accountBalances.rrsp -= gross;
+      } else if (account === "nonRegistered") {
+        const gainRatio = available > 0 ? Math.max(0, Math.min(1, (available - nonRegisteredBasis) / available)) : 0;
+        const effectiveTaxDrag = gainRatio * inclusionRate * taxRate;
+        const grossNeeded = remaining / Math.max(0.01, 1 - effectiveTaxDrag);
+        const gross = Math.min(available, grossNeeded);
+        const taxableGain = gross * gainRatio;
+        const tax = taxableGain * inclusionRate * taxRate;
+        withdrawals.nonRegistered = gross;
+        taxBreakdown.nonRegistered += tax;
+        remaining -= gross - tax;
+        nonRegisteredBasis = Math.max(0, nonRegisteredBasis * (1 - gross / available));
+        accountBalances.nonRegistered -= gross;
+      } else {
+        const gross = Math.min(available, remaining);
+        withdrawals.tfsa = gross;
+        remaining -= gross;
+        accountBalances.tfsa -= gross;
+      }
+    }
+
     spend = spend * (1 + inflation);
     a += 1;
-    if (bal <= 0 && depletionAge === null) {
+    if (remaining > 0 && depletionAge === null) {
       depletionAge = a;
-      bal = 0;
     }
-    series.push({ age: a, balance: Math.round(Math.max(0, bal)) });
+    const withdrawalTax = Object.values(taxBreakdown).reduce((sum, value) => sum + value, 0);
+    series.push({ age: a, balance: Math.round(totalBalance()), ...snapshot({ withdrawals, withdrawalTax: Math.max(0, withdrawalTax), taxBreakdown, publicBenefits, netPublicBenefits, shortfall: Math.max(0, remaining) }) });
   }
 
-  return { series, depletionAge, endingBalance: Math.round(Math.max(0, bal)) };
+  return { series, depletionAge, endingBalance: Math.round(totalBalance()) };
 }
 
 function findSustainableSpend(params) {
@@ -339,7 +414,7 @@ function SelectField({ label, hint, value, onChange, options }) {
   };
 
   const onTriggerKeyDown = (e) => {
-    if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       setOpen(true);
     }
@@ -418,7 +493,7 @@ function SelectField({ label, hint, value, onChange, options }) {
   );
 }
 
-function DottedProjection({ data, retirementAge, spending, sustainableSpend, depletionAge }) {
+function DottedProjection({ data, retirementAge, spending, sustainableSpend, depletionAge, retirementTaxRate, hasSustainablePlan }) {
   const retirementIdx = Math.max(0, data.findIndex((p) => p.age === retirementAge));
   const [index, setIndex] = useState(retirementIdx);
   useEffect(() => {
@@ -428,8 +503,13 @@ function DottedProjection({ data, retirementAge, spending, sustainableSpend, dep
     age: retirementAge,
     desired: 0,
     sustainable: 0,
+    withdrawals: { rrsp: 0, nonRegistered: 0, tfsa: 0 },
+    withdrawalTax: 0,
+    taxBreakdown: { rrsp: 0, nonRegistered: 0, publicBenefits: 0 },
   };
-  const max = Math.max(1, ...data.flatMap(p => [p.desired || 0, p.sustainable || 0]));
+  const selectedWithdrawals = selected.withdrawals || { rrsp: 0, nonRegistered: 0, tfsa: 0 };
+  const selectedTax = selected.taxBreakdown || { rrsp: 0, nonRegistered: 0, publicBenefits: 0 };
+  const max = Math.max(1, ...data.flatMap(p => [p.desired || 0, hasSustainablePlan ? (p.sustainable || 0) : 0]));
   const x = i => 72 + i / Math.max(1, data.length - 1) * 856;
   const y = value => 418 - Math.max(0, value || 0) / max * 330;
   const retirementIndex = data.findIndex(p => p.age === retirementAge);
@@ -444,11 +524,17 @@ function DottedProjection({ data, retirementAge, spending, sustainableSpend, dep
     <div className="mp-projection-readout" aria-live="polite">
       <span className="mp-age-badge">Age<br />{selected.age}</span>
       <span><i className="mp-key desired"/>Portfolio Value <strong>{fmt0(selected.desired)}</strong></span>
-      <span><i className="mp-key sustainable"/>Optimal Portfolio Value <strong>{fmt0(selected.sustainable)}</strong></span>
+      {hasSustainablePlan && <span><i className="mp-key sustainable"/>Optimal Portfolio Value <strong>{fmt0(selected.sustainable)}</strong></span>}
     </div>
+    {false && <div className="mp-projection-withdrawal-detail" aria-live="polite">
+      <strong>Age {selected.age} withdrawal mix</strong>
+      <span>Applied tax rate {Math.round((retirementTaxRate || 0) * 100)}%</span>
+      <span>RRSP {fmt0(selectedWithdrawals.rrsp)} · Non-registered {fmt0(selectedWithdrawals.nonRegistered)} · TFSA {fmt0(selectedWithdrawals.tfsa)}</span>
+      <span>RRSP tax {fmt0(selectedTax.rrsp)} · Total estimated tax {fmt0(selected.withdrawalTax || 0)}</span>
+    </div>}
     <div className="mp-outlook-status" aria-label="Retirement outcome">
       <span className="mp-outlook-badge risk">{depletionAge === null ? "— · No projected depletion" : `Age ${depletionAge} · Money runs out at ${fmt0(spending)}/yr`}</span>
-      <span className="mp-outlook-badge good">Age 95 · Money runs out at {fmt0(sustainableSpend)}/yr</span>
+      {hasSustainablePlan && <span className="mp-outlook-badge good">Age 95 · Money runs out at {fmt0(sustainableSpend)}/yr</span>}
     </div>
     <div className="mp-line-canvas" role="slider" tabIndex={0} aria-label="Explore both projected balances by age" aria-valuemin={data[0].age} aria-valuemax={data[data.length-1].age} aria-valuenow={selected.age} aria-valuetext={`Age ${selected.age}: your target ${fmt0(selected.desired)}, to age 95 ${fmt0(selected.sustainable)}`} onPointerMove={pointer} onPointerDown={pointer} onKeyDown={e => {
       const moves = {ArrowLeft:-1, ArrowDown:-1, ArrowRight:1, ArrowUp:1};
@@ -461,15 +547,21 @@ function DottedProjection({ data, retirementAge, spending, sustainableSpend, dep
         {retirementIndex >= 0 && <g><line x1={x(retirementIndex)} x2={x(retirementIndex)} y1="72" y2="418" stroke="#c7cbc5" strokeDasharray="4 5"/><text className="mp-phase-label" x={Math.min(880,x(retirementIndex)+8)} y="58">Retirement</text></g>}
         <line x1="72" x2="928" y1="418" y2="418" stroke="#183329" strokeWidth="1.5"/>
         <line x1="72" x2="72" y1="72" y2="418" stroke="#183329" strokeWidth="1.5"/>
-        <polyline className="mp-projection-line sustainable" points={data.map((p,i)=>`${x(i)},${y(p.sustainable)}`).join(' ')} fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 8"/>
+        {hasSustainablePlan && <polyline className="mp-projection-line sustainable" points={data.map((p,i)=>`${x(i)},${y(p.sustainable)}`).join(' ')} fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 8"/>}
         <polyline className="mp-projection-line accumulation" points={accumulationPoints} fill="none" stroke="#183329" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
         <polyline className="mp-projection-line desired" points={desiredRetirementPoints} fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 8"/>
         <line x1={x(index)} x2={x(index)} y1="84" y2="418" stroke="#adb6be" strokeWidth="1" opacity=".5"/>
-        {['sustainable','desired'].map(key => <circle key={key} className={`mp-projection-marker ${key}`} cx={x(index)} cy={y(selected[key])} r={5} fill="white" strokeWidth="2.5"/>)}
+        {(hasSustainablePlan ? ['sustainable','desired'] : ['desired']).map(key => <circle key={key} className={`mp-projection-marker ${key}`} cx={x(index)} cy={y(selected[key])} r={5} fill="white" strokeWidth="2.5"/>)}
         {[0, Math.round((data.length-1)/4), Math.round((data.length-1)/2), Math.round((data.length-1)*3/4), data.length-1].filter((n,i,a)=>a.indexOf(n)===i).map(i => <text key={i} x={x(i)} y="452" textAnchor="middle" fill="#183329">{data[i].age}</text>)}
       </svg>
     </div>
-    <div className="mp-chart-legend"><span><i className="mp-key desired"/>Your Current Spending Target · {fmt0(spending)}/year</span><span><i className="mp-key sustainable"/>Your Optimal Spending Target · {fmt0(sustainableSpend)}/year</span></div>
+    <div className="mp-chart-legend"><span><i className="mp-key desired"/>Your Current Spending Target · {fmt0(spending)}/year</span>{hasSustainablePlan && <span><i className="mp-key sustainable"/>Your Optimal Spending Target · {fmt0(sustainableSpend)}/year</span>}</div>
+    <div className="mp-projection-withdrawal-detail" aria-live="polite">
+      <strong>Age {selected.age} withdrawal mix</strong>
+      <span>Applied tax rate {Math.round((retirementTaxRate || 0) * 100)}%</span>
+      <span>RRSP {fmt0(selectedWithdrawals.rrsp)} · Non-registered {fmt0(selectedWithdrawals.nonRegistered)} · TFSA {fmt0(selectedWithdrawals.tfsa)}</span>
+      <span>RRSP tax {fmt0(selectedTax.rrsp)} · Total estimated tax {fmt0(selected.withdrawalTax || 0)}</span>
+    </div>
   </section>;
 }
 
@@ -531,8 +623,13 @@ function RetirementApp() {
     income: 120000,
     rrspBalance: 150000,
     rrspContribution: 12000,
+    nonRegisteredBalance: 0,
+    nonRegisteredContribution: 0,
+    nonRegisteredCostBase: 0,
     tfsaBalance: 60000,
     tfsaContribution: 7000,
+    withdrawalPriority: "taxAware",
+    retirementTaxRate: "",
     desiredSpending: 80000,
     includePublicBenefits: false,
     cppStartAge: 65,
@@ -553,10 +650,14 @@ function RetirementApp() {
   const set = (key) => (val) => setD((prev) => ({ ...prev, [key]: val }));
 
   const results = useMemo(() => {
-    const contribution = (Number(d.rrspContribution) || 0) + (Number(d.tfsaContribution) || 0);
-    const balance = (Number(d.rrspBalance) || 0) + (Number(d.tfsaBalance) || 0);
     const age = Math.min(94, Math.max(18, Math.floor(Number(d.age) || 18)));
     const retirementAge = Math.min(95, Math.max(age + 1, Math.floor(Number(d.retirementAge) || age + 1)));
+    // The input is expressed as a whole percentage (e.g. 20), while the
+    // simulation expects a fraction (e.g. 0.20). Keep the default rate in
+    // fraction form instead of dividing it by 100 a second time.
+    const taxRate = d.retirementTaxRate === "" || d.retirementTaxRate == null
+      ? defaultRetirementTaxRate(d.province)
+      : Math.max(0, Math.min(60, Number(d.retirementTaxRate) || 0)) / 100;
     const benefits = {
       include: Boolean(d.includePublicBenefits),
       cppStartAge: d.cppStartAge,
@@ -564,7 +665,16 @@ function RetirementApp() {
       oasStartAge: d.oasStartAge,
       oasMonthlyAt65: d.oasMonthlyAt65,
     };
-    const params = { age, retirementAge, balance, contribution, benefits };
+    const params = {
+      age,
+      retirementAge,
+      accounts: { rrsp: d.rrspBalance, nonRegistered: d.nonRegisteredBalance, tfsa: d.tfsaBalance },
+      contributions: { rrsp: d.rrspContribution, nonRegistered: d.nonRegisteredContribution, tfsa: d.tfsaContribution },
+      nonRegisteredCostBase: d.nonRegisteredCostBase,
+      withdrawalPriority: d.withdrawalPriority,
+      retirementTaxRate: taxRate,
+      benefits,
+    };
     const desiredSpend = Math.max(0, Number(d.desiredSpending) || 0);
     const desired = simulate({ ...params, annualSpend: desiredSpend });
     const sustainableSpend = findSustainableSpend(params);
@@ -574,6 +684,11 @@ function RetirementApp() {
       age: pt.age,
       desired: pt.balance,
       sustainable: sustainable.series[i] ? sustainable.series[i].balance : 0,
+      withdrawals: pt.withdrawals,
+      withdrawalTax: pt.withdrawalTax,
+      taxBreakdown: pt.taxBreakdown,
+      publicBenefits: pt.publicBenefits,
+      netPublicBenefits: pt.netPublicBenefits,
     }));
 
     const rrspRoom = computeRRSPRoom(d.income);
@@ -583,10 +698,16 @@ function RetirementApp() {
       chartData,
       depletionAge: desired.depletionAge,
       sustainableSpend,
+      // Show the alternative portfolio whenever there is a meaningful
+      // sustainable spending result. Hide it only when sustainable spending
+      // rounds down to zero and would therefore be misleading.
+      hasSustainablePlan: sustainableSpend > 0,
       rrspRoom,
       insurance,
       retirementBalance: desired.series.find((p) => p.age === retirementAge)?.balance ?? 0,
       benefits,
+      retirementTaxRate: taxRate,
+      withdrawalPriority: d.withdrawalPriority,
     };
   }, [d]);
 
@@ -625,7 +746,6 @@ function RetirementApp() {
       <Rail step={step} onNavigate={goTo} />
       <div className="mp-content">
         <header className="mp-header">
-          <span className="mp-header-title">Retirement & Protection</span>
           <button
             type="button"
             className="mp-theme-toggle"
@@ -811,43 +931,46 @@ function StepAbout({ d, set, onNext }) {
 ---------------------------------------------------------------------- */
 function StepSavings({ d, set, onNext, onBack }) {
   return (
-    <div className="mp-step-content">
+    <div className="mp-step-content mp-savings-step">
       <div className="mp-step-body">
       <h1 className="mp-h1">Build on what you have.</h1>
       <p className="mp-sub">
         Your savings today. Your contributions each year. Estimates are fine.
       </p>
-      <div className="mp-grid">
-        <NumField
-          label="Annual household income (pre-tax)"
-          prefix="$"
-          value={d.income}
-          onChange={set("income")}
-        />
-        <NumField
-          label="Current RRSP balance"
-          value={d.rrspBalance}
-          onChange={set("rrspBalance")}
-        />
-        <NumField
-          label="RRSP contribution / year"
-          value={d.rrspContribution}
-          onChange={set("rrspContribution")}
-        />
-        <NumField
-          label="Current TFSA balance"
-          value={d.tfsaBalance}
-          onChange={set("tfsaBalance")}
-        />
-        <NumField
-          label="TFSA contribution / year"
-          value={d.tfsaContribution}
-          onChange={set("tfsaContribution")}
-        />
+      <div className="mp-savings-form">
+        <div className="mp-savings-row single">
+          <NumField label="Annual household income (pre-tax)" prefix="$" value={d.income} onChange={set("income")} />
+        </div>
+        <div className="mp-savings-row">
+          <NumField label="Current RRSP balance" value={d.rrspBalance} onChange={set("rrspBalance")} />
+          <NumField label="RRSP contribution / year" value={d.rrspContribution} onChange={set("rrspContribution")} />
+        </div>
+        <div className="mp-savings-row three">
+          <NumField label="Current non-registered balance" value={d.nonRegisteredBalance} onChange={set("nonRegisteredBalance")} />
+          <NumField label="Non-registered adjusted cost base" hint="Total amount deposited or paid for the investments currently in this account, excluding growth." value={d.nonRegisteredCostBase} onChange={set("nonRegisteredCostBase")} />
+          <NumField label="Non-registered contribution / year" value={d.nonRegisteredContribution} onChange={set("nonRegisteredContribution")} />
+        </div>
+        <div className="mp-savings-row">
+          <NumField label="Current TFSA balance" value={d.tfsaBalance} onChange={set("tfsaBalance")} />
+          <NumField label="TFSA contribution / year" value={d.tfsaContribution} onChange={set("tfsaContribution")} />
+        </div>
+        <div className="mp-savings-row single">
+          <SelectField
+            label="Retirement withdrawal priority"
+            hint="Used after retirement to fund your after-tax spending target."
+            value={d.withdrawalPriority}
+            onChange={set("withdrawalPriority")}
+            options={[
+              { value: "taxAware", label: "First: Non-registered, Second: RRSP, Third: TFSA" },
+              { value: "rrspFirst", label: "First: RRSP, Second: Non-registered, Third: TFSA" },
+              { value: "tfsaFirst", label: "First: TFSA, Second: Non-registered, Third: RRSP" },
+            ]}
+          />
+        </div>
       </div>
       </div>
       <div className="mp-nav">
-        <button className="mp-btn ghost" type="button" onClick={onBack}>
+        <button className="mp-btn primary" type="button" onClick={onBack}>
           <ArrowLeft width={16} height={16} /> Back
         </button>
         <button className="mp-btn primary" type="button" onClick={onNext}>
@@ -888,7 +1011,7 @@ function StepGoals({ d, set, onNext, onBack }) {
       </div>
       </div>
       <div className="mp-nav">
-        <button className="mp-btn ghost" type="button" onClick={onBack}>
+        <button className="mp-btn primary" type="button" onClick={onBack}>
           <ArrowLeft width={16} height={16} /> Back
         </button>
         <button className="mp-btn primary" type="button" onClick={onNext}>
@@ -938,7 +1061,7 @@ function StepProtection({ d, set, onNext, onBack }) {
       </div>
       </div>
       <div className="mp-nav">
-        <button className="mp-btn ghost" type="button" onClick={onBack}>
+        <button className="mp-btn primary" type="button" onClick={onBack}>
           <ArrowLeft width={16} height={16} /> Back
         </button>
         <button className="mp-btn primary" type="button" onClick={onNext}>
@@ -988,7 +1111,7 @@ function PortfolioBuilder() {
 }
 
 function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowAssumptions }) {
-  const { chartData, depletionAge, sustainableSpend, rrspRoom, insurance } =
+  const { chartData, depletionAge, sustainableSpend, hasSustainablePlan, rrspRoom, insurance } =
     results;
   const sustainable = depletionAge === null;
   const [sent, setSent] = useState(false);
@@ -1014,6 +1137,8 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
         spending={Number(d.desiredSpending) || 0}
         sustainableSpend={sustainableSpend}
         depletionAge={depletionAge}
+        retirementTaxRate={results.retirementTaxRate}
+        hasSustainablePlan={hasSustainablePlan}
       />
 
       <div className="mp-card mp-benefits-inline" style={{ marginBottom: 24 }}>
@@ -1034,6 +1159,11 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
         <div className="mp-card-note">Benefits reduce the amount withdrawn from the portfolio once each benefit begins. CPP/OAS are increased by the app’s 2% inflation assumption. This is an estimate, not an official entitlement calculation.</div>
       </div>
 
+      <div className="mp-tax-benefits-row">
+      <div className="mp-tax-assumptions-card">
+        <div><div className="mp-card-label">Retirement withdrawal tax rate</div><div className="mp-card-note">Approximate effective tax rate applied to RRSP/RRIF withdrawals and taxable CPP/OAS income.</div></div>
+        <label className="mp-tax-rate-input"><input type="number" min="0" max="60" step="1" value={d.retirementTaxRate === "" ? Math.round(defaultRetirementTaxRate(d.province) * 100) : d.retirementTaxRate} onChange={e => set("retirementTaxRate")(e.target.value)} /><span>%</span></label>
+      </div>
       <div className="mp-benefits-card">
         <label className="mp-benefits-select-label" htmlFor="public-benefits">Public retirement income</label>
         <select id="public-benefits" className="mp-benefits-select" value={!d.includePublicBenefits ? "none" : `${d.cppStartAge}-${d.oasStartAge}`} onChange={e => { const [cpp, oas] = e.target.value.split("-"); const included = e.target.value !== "none"; set("includePublicBenefits")(included); if (cpp) set("cppStartAge")(Number(cpp)); if (oas) set("oasStartAge")(Number(oas)); if (included) setBenefitsModalOpen(true); }}>
@@ -1044,6 +1174,8 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
         </select>
       </div>
       {benefitsModalOpen && <div className="mp-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setBenefitsModalOpen(false); }}><section className="mp-modal" role="dialog" aria-modal="true" aria-labelledby="benefits-modal-title"><button className="mp-modal-close" type="button" onClick={() => setBenefitsModalOpen(false)}>×</button><div className="mp-modal-kicker">Retirement income</div><h2 id="benefits-modal-title">Add CPP and OAS</h2><p className="mp-modal-sub">Use your Service Canada estimates when available.</p><label className="mp-toggle-row"><input type="checkbox" checked={Boolean(d.includePublicBenefits)} onChange={e => set("includePublicBenefits")(e.target.checked)} /> Include CPP and OAS in this projection</label>{d.includePublicBenefits && <div className="mp-modal-fields"><div className="mp-modal-section"><div className="mp-modal-section-title">CPP</div><SelectField label="Start age" value={d.cppStartAge} onChange={set("cppStartAge")} options={[60, 65, 70].map(v => ({ value: v, label: `Age ${v}` }))} /><div className="mp-field"><label>Monthly amount at age 65</label><input className="mp-input" type="number" min="0" value={d.cppMonthlyAt65} onChange={e => set("cppMonthlyAt65")(e.target.value)} /></div></div><div className="mp-modal-section"><div className="mp-modal-section-title">OAS</div><SelectField label="Start age" value={d.oasStartAge} onChange={set("oasStartAge")} options={[65, 70].map(v => ({ value: v, label: `Age ${v}` }))} /><div className="mp-field"><label>Monthly amount at age 65</label><input className="mp-input" type="number" min="0" value={d.oasMonthlyAt65} onChange={e => set("oasMonthlyAt65")(e.target.value)} /></div></div></div>}<button className="mp-btn primary mp-modal-done" type="button" onClick={() => setBenefitsModalOpen(false)}>Save changes</button></section></div>}
+
+      </div>
 
       <div className="mp-section-title">Your savings</div>
       <div className="mp-cards mp-savings-cards">
@@ -1161,6 +1293,21 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
                 <td>Selected benefits reduce portfolio withdrawals from their start age and are indexed at 2% / year</td>
               </tr>
               <tr>
+                <td>Account withdrawals</td>
+                <td>{d.withdrawalPriority === "tfsaFirst" ? "TFSA → non-registered → RRSP" : d.withdrawalPriority === "rrspFirst" ? "RRSP → non-registered → TFSA" : "Non-registered → RRSP → TFSA"}</td>
+                <td>Withdrawals are estimated in the selected order to fund after-tax spending</td>
+              </tr>
+              <tr>
+                <td>Retirement withdrawal tax</td>
+                <td>{Math.round(results.retirementTaxRate * 100)}% effective estimate</td>
+                <td>Applied to RRSP/RRIF withdrawals and taxable CPP/OAS income; adjust for your situation</td>
+              </tr>
+              <tr>
+                <td>Non-registered growth</td>
+                <td>{fmt0(Math.max(0, Number(d.nonRegisteredBalance) - (Number(d.nonRegisteredCostBase) || 0)))} estimated unrealized gain; 50% inclusion</td>
+                <td>Gain is estimated as account value minus adjusted cost base; only the gain is taxed, not the original deposits</td>
+              </tr>
+              <tr>
                 <td>Planning horizon</td>
                 <td>Age 95</td>
                 <td>Standard longevity buffer for two-person households</td>
@@ -1199,7 +1346,7 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
       {activeTab === 'contact' && <LeadCapture d={d} set={set} sent={sent} status={leadStatus} />}
       </div>
       <div className="mp-nav">
-        <button className="mp-btn ghost" type="button" onClick={onBack}>
+        <button className="mp-btn primary" type="button" onClick={onBack}>
           <ArrowLeft width={16} height={16} /> Edit my answers
         </button>
         {!sent && activeTab === 'contact' ? (

@@ -36,6 +36,62 @@
   --topbar-dot-done: #a9b8b0;
 }
 
+/* High-contrast planner text: keep all informational copy readable. */
+.mp-root:not([data-theme="dark"]) {
+  --muted: var(--ink);
+  --text-secondary: var(--ink);
+  --text-tertiary: var(--ink);
+  --header-fg: var(--ink);
+  --chart-axis: var(--ink);
+}
+.mp-root:not([data-theme="dark"]) .mp-card-note,
+.mp-root:not([data-theme="dark"]) .mp-field-hint,
+.mp-root:not([data-theme="dark"]) .mp-hint,
+.mp-root:not([data-theme="dark"]) .mp-section-title,
+.mp-root:not([data-theme="dark"]) .mp-chart-legend,
+.mp-root:not([data-theme="dark"]) .mp-phase-label,
+.mp-root:not([data-theme="dark"]) .mp-projection-withdrawal-detail,
+.mp-root:not([data-theme="dark"]) .mp-label {
+  color:var(--ink)!important;
+}
+
+/* Keep planner headings and data-entry areas aligned to one readable edge. */
+.mp-step-content .mp-step-body {
+  align-items:flex-start;
+  text-align:left;
+}
+.mp-step-content .mp-h1,
+.mp-step-content .mp-sub {
+  margin-left:0;
+  margin-right:0;
+  text-align:left;
+}
+.mp-step-content .mp-field {
+  text-align:left;
+  align-items:stretch;
+}
+.mp-step-content .mp-label,
+.mp-step-content .mp-input,
+.mp-step-content .mp-select,
+.mp-step-content .mp-select-option {
+  text-align:left;
+}
+.mp-step-content .mp-grid,
+.mp-step-content .mp-fields,
+.mp-step-content .mp-savings-form {
+  margin-left:0;
+  margin-right:0;
+}
+.mp-step-content .mp-nav {
+  margin-top:24px;
+  padding-top:0;
+  justify-content:flex-start;
+}
+.mp-step-content .mp-nav-spacer { display:none; }
+.mp-select-option { justify-content:flex-start; text-align:left; }
+button.mp-select { justify-content:flex-start; text-align:left; padding-left:0; padding-right:28px; }
+.mp-select-value { text-align:left; }
+
 /* Public briefing landing page */
 .landing-shell{min-height:100vh;background:#f5f7f4;color:#183329;font-family:var(--font)}
 .landing-nav{height:78px;padding:0 max(28px,calc((100vw - 1180px)/2));display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #dce5de;background:rgba(245,247,244,.9);position:sticky;top:0;z-index:20}
@@ -97,7 +153,7 @@ button:focus-visible,a:focus-visible,select:focus-visible { outline:2px solid va
 .mp-step.active .mp-step-number { color:var(--accent); }
 .mp-step.done .mp-step-number { color:var(--accent); }
 .mp-header {
-  height: 90px;
+  height: 56px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -123,7 +179,7 @@ button:focus-visible,a:focus-visible,select:focus-visible { outline:2px solid va
   width:100%;
   max-width:920px;
   margin-inline:auto;
-  padding:48px 64px 40px;
+  padding:24px 64px 32px;
   flex:1;
   display:flex;
   flex-direction:column;
@@ -176,7 +232,7 @@ button:focus-visible,a:focus-visible,select:focus-visible { outline:2px solid va
   color:#858581;
   max-width:490px;
   width:100%;
-  margin:0 auto 96px;
+  margin:0 auto 28px;
   text-align:center;
 }
 .mp-fields,
@@ -498,6 +554,49 @@ button.mp-select {
 .mp-results-retirement .mp-benefits-card,
 .mp-results-retirement .mp-assumptions { width:100%; max-width:860px; margin-left:auto; margin-right:auto; }
 .mp-results-retirement .mp-result-tabs { justify-content:flex-start; }
+.mp-tax-benefits-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; width:100%; max-width:860px; margin:0 auto; align-items:stretch; }
+.mp-tax-benefits-row .mp-tax-assumptions-card,
+.mp-tax-benefits-row .mp-benefits-card { margin:0; height:100%; }
+.mp-tax-benefits-row .mp-benefits-card { order:1; }
+.mp-tax-benefits-row .mp-tax-assumptions-card { order:2; }
+.mp-results-retirement .mp-projection-withdrawal-detail { margin-top:12px; }
+.mp-results-retirement .mp-dot-chart { display:flex; flex-direction:column; }
+.mp-results-retirement .mp-dot-chart { margin-top:0; }
+.mp-results-retirement .mp-dot-chart .mp-projection-readout { order:1; }
+.mp-results-retirement .mp-dot-chart .mp-outlook-status { order:2; }
+.mp-results-retirement .mp-dot-chart .mp-line-canvas { order:3; }
+.mp-results-retirement .mp-dot-chart .mp-projection-withdrawal-detail { order:4; }
+.mp-results-retirement .mp-dot-chart .mp-chart-legend { order:5; }
+.mp-results-retirement .mp-line-canvas { margin-top:-28px; }
+@media (max-width:700px) { .mp-tax-benefits-row { grid-template-columns:1fr; } }
+.mp-savings-form { width:100%; max-width:860px; display:flex; flex-direction:column; gap:28px; margin-inline:auto; }
+.mp-savings-row { display:grid; grid-template-columns:1fr 1fr; gap:72px; width:100%; }
+.mp-savings-row.three { grid-template-columns:repeat(3, 1fr); gap:38px; }
+.mp-savings-row.single { grid-template-columns:minmax(0, 1fr); }
+.mp-savings-step .mp-field { align-items:stretch; text-align:left; }
+.mp-savings-step .mp-label { text-align:left; }
+.mp-savings-step .mp-input,
+.mp-savings-step .mp-select { text-align:left; }
+.mp-savings-step button.mp-select { justify-content:flex-start; text-align:left; padding-left:0; padding-right:28px; }
+.mp-savings-step .mp-select-value { text-align:left; }
+.mp-savings-step .mp-select-option { justify-content:flex-start; text-align:left; }
+.mp-savings-step .mp-select-field.is-open .mp-select-menu {
+  top:calc(100% + 10px);
+  bottom:auto;
+}
+.mp-savings-step .mp-select-field.is-open {
+  margin-bottom:150px;
+}
+.mp-savings-step .mp-nav {
+  width:100%;
+  max-width:860px;
+  margin-left:auto;
+  margin-right:auto;
+}
+@media (max-width:700px) {
+  .mp-savings-form { gap:36px; }
+  .mp-savings-row, .mp-savings-row.three { grid-template-columns:1fr; gap:24px; }
+}
 .mp-results-retirement .mp-result-tabs { order:0; }
 .mp-results-retirement .mp-benefits-card { order:1; }
 .mp-results-retirement .mp-dot-chart { order:2; }
@@ -507,6 +606,14 @@ button.mp-select {
 .mp-results-retirement .mp-benefits-card .mp-card-label,
 .mp-results-retirement .mp-benefits-card .mp-card-note { font-size:10px; }
 .mp-results-retirement .mp-benefits-card .mp-benefits-title { font-size:11px; font-weight:600; }
+.mp-tax-assumptions-card { display:flex; align-items:center; justify-content:space-between; gap:20px; width:100%; max-width:860px; margin:0 auto 20px; padding:12px 16px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.62); }
+.mp-tax-assumptions-card .mp-card-note { max-width:520px; margin-left:0; text-align:left; }
+.mp-tax-rate-input { position:relative; display:flex; align-items:center; flex-shrink:0; }
+.mp-tax-rate-input input { width:68px; padding:7px 22px 7px 8px; border:1px solid var(--input-border); border-radius:7px; background:var(--surface); color:var(--ink); text-align:right; font-size:14px; font-weight:600; }
+.mp-tax-rate-input span { position:absolute; right:8px; color:var(--text-secondary); font-size:11px; pointer-events:none; }
+.mp-projection-withdrawal-detail { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:5px 14px; width:100%; margin:0 auto 8px; padding:7px 10px; border:1px solid var(--line); border-radius:7px; background:rgba(255,255,255,.45); color:var(--text-secondary); font-size:10px; }
+.mp-projection-withdrawal-detail strong { color:var(--ink); font-weight:600; }
+.mp-projection-withdrawal-detail span { font-variant-numeric:tabular-nums; }
 .mp-results-retirement .mp-age-badge { display:inline-flex; align-items:flex-start; justify-content:flex-start; min-height:84px; width:110px; padding:4px 8px; border-radius:6px; background:transparent; color:#183329; font-size:32px; line-height:1.05; font-weight:650; }
 .mp-results-retirement .mp-savings-cards { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .mp-results-retirement .mp-savings-cards .mp-card { text-align:left; padding:14px 16px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.62); }
@@ -752,8 +859,8 @@ button.mp-select {
   from { opacity:0; transform:translateY(16px); }
   to { opacity:1; transform:translateY(0); }
 }
-@media (min-width:1500px) { .mp-main { padding-top:64px; padding-bottom:48px; } }
-@media (max-width:1100px) { .mp-rail { width:200px; padding-inline:18px; } .mp-main { padding:40px 40px 30px; } .mp-header { padding-inline:35px; } }
+@media (min-width:1500px) { .mp-main { padding-top:32px; padding-bottom:40px; } }
+@media (max-width:1100px) { .mp-rail { width:200px; padding-inline:18px; } .mp-main { padding:24px 40px 30px; } .mp-header { padding-inline:35px; } }
 @media (max-width:860px) {
   .mp-rail { display:none; }
   .mp-header {
@@ -788,7 +895,7 @@ button.mp-select {
   }
   .mp-topbar-dot.active { background: var(--accent); transform: scaleY(1.35); }
   .mp-topbar-dot.done { background: var(--topbar-dot-done); }
-  .mp-main { max-width:none; padding:40px 28px 28px; }
+  .mp-main { max-width:none; padding:20px 28px 24px; }
   .mp-grid { grid-template-columns:1fr 1fr; }
   .mp-cards { grid-template-columns:1fr; gap:22px; }
   .mp-card-note { max-width:none; }
@@ -797,7 +904,7 @@ button.mp-select {
 @media (max-width:520px) {
   .mp-header { padding-inline:24px; }
   .mp-header-title { font-size:13px; }
-  .mp-main { padding:34px 24px 26px; }
+  .mp-main { padding:18px 24px 22px; }
   .mp-h1 { font-size:35px; letter-spacing:-1.4px; }
   .mp-sub { font-size:12px; margin-bottom:72px; }
   .mp-grid { grid-template-columns:1fr; gap:23px; }
@@ -921,6 +1028,29 @@ button.mp-select {
 .mp-theme-toggle:active { transform: scale(0.96); }
 
 .mp-header { color: inherit; }
+.mp-root .mp-select-value,
+.mp-root .mp-select-option { text-align:left; }
+.mp-root button.mp-select { justify-content:flex-start; text-align:left; padding-left:0; padding-right:28px; }
+.mp-root .mp-select-option { justify-content:flex-start; }
+.mp-step-content .mp-nav {
+  justify-content:space-between;
+}
+.mp-step-content .mp-nav-spacer {
+  display:block;
+}
+.mp-step-content .mp-nav {
+  max-width:560px;
+}
+.mp-savings-step .mp-nav {
+  max-width:860px;
+}
+.mp-step-content .mp-btn.ghost {
+  background:transparent;
+  border-color:transparent;
+  box-shadow:none;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
 .mp-sub, .mp-label, .mp-lead-sub, .mp-assumptions-toggle, .mp-chart-legend, .mp-chart-unit, .mp-projection-readout, .mp-step { color: var(--text-secondary); }
 .mp-step.active, .mp-step.done, .mp-projection-readout strong { color: var(--ink); }
 .mp-card-label, .mp-card-note, .mp-hint, .mp-dot-footer, .mp-step-number, .mp-assum-table th { color: var(--text-tertiary); }
