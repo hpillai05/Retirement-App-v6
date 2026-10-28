@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, useId } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   PersonIcon as User, BackpackIcon as PiggyBank, TargetIcon as Target,
@@ -48,6 +49,7 @@ const pageVariantsReduced = {
 ---------------------------------------------------------------------- */
 const ASSUMPTIONS = {
   netReturn: 0.0425,
+  retirementReturn: 0.045,
   inflation: 0.02,
   lifeExpectancy: 95,
   rrspPct: 0.18,
@@ -61,18 +63,15 @@ const ASSUMPTIONS = {
 };
 
 const PORTFOLIO_ETFS = [
-  { ticker: "ZSP", name: "BMO S&P 500 Index ETF", provider: "BMO", mer: "0.08%" },
-  { ticker: "ZCN", name: "BMO S&P/TSX Capped Composite ETF", provider: "BMO", mer: "0.05%" },
-  { ticker: "ZAG", name: "BMO Aggregate Bond Index ETF", provider: "BMO", mer: "0.08%" },
-  { ticker: "TEC", name: "TD Global Technology Leaders ETF", provider: "TD", mer: "0.39%" },
-  { ticker: "TTP", name: "TD U.S. Equity CAD Hedged ETF", provider: "TD", mer: "0.28%" },
-  { ticker: "TDB", name: "TD Canadian Aggregate Bond ETF", provider: "TD", mer: "0.20%" },
-  { ticker: "SLGI", name: "Sun Life Global Equity ETF+ Portfolio", provider: "Sun Life", mer: "0.80%" },
-  { ticker: "SLCD", name: "Sun Life Canadian Equity ETF+ Portfolio", provider: "Sun Life", mer: "0.80%" },
-  { ticker: "SLFI", name: "Sun Life Fixed Income ETF+ Portfolio", provider: "Sun Life", mer: "0.74%" },
-  { ticker: "XIC", name: "iShares Core S&P/TSX Capped Composite ETF", provider: "iShares", mer: "0.06%" },
-  { ticker: "XUU", name: "iShares Core S&P U.S. Total Market ETF", provider: "iShares", mer: "0.22%" },
-  { ticker: "XBB", name: "iShares Core Canadian Universe Bond ETF", provider: "iShares", mer: "0.10%" },
+  { ticker: "ZSP", name: "BMO S&P 500 Index ETF", provider: "BMO", mer: "0.09% · Return 18.0%", return1y: "18.0%" },
+  { ticker: "ZCN", name: "BMO S&P/TSX Capped Composite ETF", provider: "BMO", mer: "0.06% · Return 19.9%", return1y: "19.9%" },
+  { ticker: "ZAG", name: "BMO Aggregate Bond Index ETF", provider: "BMO", mer: "0.08% · Return 0.6%", return1y: "0.6%" },
+  { ticker: "TEC", name: "TD Global Technology Leaders ETF", provider: "TD", mer: "0.39% · Return 20.3%", return1y: "20.3%" },
+  { ticker: "TTP", name: "TD U.S. Equity CAD Hedged ETF", provider: "TD", mer: "0.28% · Return 30.0%", return1y: "30.0%" },
+  { ticker: "TDB", name: "TD Canadian Aggregate Bond ETF", provider: "TD", mer: "0.08% · Return -1.3%", return1y: "-1.3%" },
+  { ticker: "XIC", name: "iShares Core S&P/TSX Capped Composite ETF", provider: "iShares", mer: "0.06% · Return 19.9%", return1y: "19.9%" },
+  { ticker: "XUU", name: "iShares Core S&P U.S. Total Market ETF", provider: "iShares", mer: "0.07% · Return 17.4%", return1y: "17.4%" },
+  { ticker: "XBB", name: "iShares Core Canadian Universe Bond ETF", provider: "iShares", mer: "0.10% · Return -1.2%", return1y: "-1.2%" },
 ];
 
 const fmt0 = (n) =>
@@ -151,8 +150,8 @@ const WITHDRAWAL_ORDERS = {
   rrspFirst: ["rrsp", "nonRegistered", "tfsa"],
 };
 
-function simulate({ age, retirementAge, balance, contribution, accounts, contributions, annualSpend, benefits, retirementTaxRate, nonRegisteredCostBase, withdrawalPriority }) {
-  const { netReturn, inflation, lifeExpectancy } = ASSUMPTIONS;
+function simulate({ age, retirementAge, balance, contribution, accounts, contributions, annualSpend, benefits, retirementTaxRate, nonRegisteredCostBase, withdrawalPriority, netReturn = ASSUMPTIONS.netReturn, accumulationReturn = netReturn, retirementReturn = ASSUMPTIONS.retirementReturn }) {
+  const { inflation, lifeExpectancy } = ASSUMPTIONS;
   const startAge = Math.min(lifeExpectancy - 1, Math.max(18, Math.floor(Number(age) || 18)));
   let retireAge = Math.min(lifeExpectancy, Math.max(startAge + 1, Math.floor(Number(retirementAge) || startAge + 1)));
   const series = [];
@@ -181,9 +180,9 @@ function simulate({ age, retirementAge, balance, contribution, accounts, contrib
   series.push({ age: a, balance: Math.round(totalBalance()), ...snapshot({ withdrawals: { rrsp: 0, nonRegistered: 0, tfsa: 0 }, withdrawalTax: 0, taxBreakdown: { rrsp: 0, nonRegistered: 0, publicBenefits: 0 } }) });
 
   while (a < retireAge) {
-    accountBalances.rrsp = accountBalances.rrsp * (1 + netReturn) + annualContributions.rrsp;
-    accountBalances.nonRegistered = accountBalances.nonRegistered * (1 + netReturn) + annualContributions.nonRegistered;
-    accountBalances.tfsa = accountBalances.tfsa * (1 + netReturn) + annualContributions.tfsa;
+    accountBalances.rrsp = accountBalances.rrsp * (1 + accumulationReturn) + annualContributions.rrsp;
+    accountBalances.nonRegistered = accountBalances.nonRegistered * (1 + accumulationReturn) + annualContributions.nonRegistered;
+    accountBalances.tfsa = accountBalances.tfsa * (1 + accumulationReturn) + annualContributions.tfsa;
     nonRegisteredBasis += annualContributions.nonRegistered;
     a += 1;
     series.push({ age: a, balance: Math.round(totalBalance()), ...snapshot({ withdrawals: { rrsp: 0, nonRegistered: 0, tfsa: 0 }, withdrawalTax: 0, taxBreakdown: { rrsp: 0, nonRegistered: 0, publicBenefits: 0 } }) });
@@ -191,9 +190,9 @@ function simulate({ age, retirementAge, balance, contribution, accounts, contrib
 
   let depletionAge = null;
   while (a < lifeExpectancy) {
-    accountBalances.rrsp *= 1 + netReturn;
-    accountBalances.nonRegistered *= 1 + netReturn;
-    accountBalances.tfsa *= 1 + netReturn;
+    accountBalances.rrsp *= 1 + retirementReturn;
+    accountBalances.nonRegistered *= 1 + retirementReturn;
+    accountBalances.tfsa *= 1 + retirementReturn;
     const publicBenefits = annualPublicBenefits(a + 1, benefits);
     const netPublicBenefits = publicBenefits * (1 - taxRate);
     let remaining = Math.max(0, spend - netPublicBenefits);
@@ -233,7 +232,7 @@ function simulate({ age, retirementAge, balance, contribution, accounts, contrib
 
     spend = spend * (1 + inflation);
     a += 1;
-    if (remaining > 0 && depletionAge === null) {
+    if (remaining > 0 && totalBalance() <= 0 && depletionAge === null) {
       depletionAge = a;
     }
     const withdrawalTax = Object.values(taxBreakdown).reduce((sum, value) => sum + value, 0);
@@ -493,7 +492,7 @@ function SelectField({ label, hint, value, onChange, options }) {
   );
 }
 
-function DottedProjection({ data, retirementAge, spending, sustainableSpend, depletionAge, retirementTaxRate, hasSustainablePlan }) {
+function DottedProjection({ data, retirementAge, spending, sustainableSpend, sustainableDepletionAge, depletionAge, retirementTaxRate, hasSustainablePlan }) {
   const retirementIdx = Math.max(0, data.findIndex((p) => p.age === retirementAge));
   const [index, setIndex] = useState(retirementIdx);
   useEffect(() => {
@@ -533,8 +532,8 @@ function DottedProjection({ data, retirementAge, spending, sustainableSpend, dep
       <span>RRSP tax {fmt0(selectedTax.rrsp)} · Total estimated tax {fmt0(selected.withdrawalTax || 0)}</span>
     </div>}
     <div className="mp-outlook-status" aria-label="Retirement outcome">
-      <span className="mp-outlook-badge risk">{depletionAge === null ? "— · No projected depletion" : `Age ${depletionAge} · Money runs out at ${fmt0(spending)}/yr`}</span>
-      {hasSustainablePlan && <span className="mp-outlook-badge good">Age 95 · Money runs out at {fmt0(sustainableSpend)}/yr</span>}
+      <span className="mp-outlook-badge risk">{depletionAge === null ? `Age 95 · Sustainable at ${fmt0(spending)}/yr` : `Age ${depletionAge} · Money runs out at ${fmt0(spending)}/yr`}</span>
+      {hasSustainablePlan && <span className="mp-outlook-badge good">{sustainableDepletionAge === null ? "Age 95 · Sustainable" : "Age 85 · Funded"} at {fmt0(sustainableSpend)}/yr</span>}
     </div>
     <div className="mp-line-canvas" role="slider" tabIndex={0} aria-label="Explore both projected balances by age" aria-valuemin={data[0].age} aria-valuemax={data[data.length-1].age} aria-valuenow={selected.age} aria-valuetext={`Age ${selected.age}: your target ${fmt0(selected.desired)}, to age 95 ${fmt0(selected.sustainable)}`} onPointerMove={pointer} onPointerDown={pointer} onKeyDown={e => {
       const moves = {ArrowLeft:-1, ArrowDown:-1, ArrowRight:1, ArrowUp:1};
@@ -570,7 +569,8 @@ const STEP_META = [
   { key: 2, label: "Savings", icon: PiggyBank },
   { key: 3, label: "Goals", icon: Target },
   { key: 4, label: "Protection", icon: ShieldCheck },
-  { key: 5, label: "Results", icon: Compass },
+  { key: 5, label: "Portfolios", icon: Compass },
+  { key: 6, label: "Results", icon: Compass },
 ];
 
 function Rail({ step, onNavigate }) {
@@ -673,22 +673,29 @@ function RetirementApp() {
       nonRegisteredCostBase: d.nonRegisteredCostBase,
       withdrawalPriority: d.withdrawalPriority,
       retirementTaxRate: taxRate,
+      accumulationReturn: d.accumulationReturn == null ? ASSUMPTIONS.netReturn : Number(d.accumulationReturn),
+      retirementReturn: ASSUMPTIONS.retirementReturn,
       benefits,
     };
     const desiredSpend = Math.max(0, Number(d.desiredSpending) || 0);
     const desired = simulate({ ...params, annualSpend: desiredSpend });
+    const depletionAge = desired.depletionAge;
     const sustainableSpend = findSustainableSpend(params);
     const sustainable = simulate({ ...params, annualSpend: sustainableSpend });
 
     const chartData = desired.series.map((pt, i) => ({
       age: pt.age,
-      desired: pt.balance,
-      sustainable: sustainable.series[i] ? sustainable.series[i].balance : 0,
+      desired: desired.depletionAge !== null && pt.age >= desired.depletionAge ? 0 : pt.balance,
+      sustainable: sustainable.depletionAge !== null && pt.age >= sustainable.depletionAge ? 0 : (sustainable.series[i] ? sustainable.series[i].balance : 0),
       withdrawals: pt.withdrawals,
       withdrawalTax: pt.withdrawalTax,
       taxBreakdown: pt.taxBreakdown,
       publicBenefits: pt.publicBenefits,
       netPublicBenefits: pt.netPublicBenefits,
+      sustainableWithdrawals: sustainable.series[i]?.withdrawals,
+      sustainableWithdrawalTax: sustainable.series[i]?.withdrawalTax,
+      sustainablePublicBenefits: sustainable.series[i]?.publicBenefits,
+      sustainableNetPublicBenefits: sustainable.series[i]?.netPublicBenefits,
     }));
 
     const rrspRoom = computeRRSPRoom(d.income);
@@ -696,12 +703,15 @@ function RetirementApp() {
 
     return {
       chartData,
-      depletionAge: desired.depletionAge,
+      depletionAge,
       sustainableSpend,
-      // Show the alternative portfolio whenever there is a meaningful
-      // sustainable spending result. Hide it only when sustainable spending
-      // rounds down to zero and would therefore be misleading.
-      hasSustainablePlan: sustainableSpend > 0,
+      // The optimal comparison is useful only when the requested plan itself
+      // remains funded; otherwise the alternative line adds noise to the
+      // shortfall view (especially when CPP/OAS produces a small fallback).
+      hasSustainablePlan: (depletionAge === null || depletionAge >= 85) &&
+        (sustainable.depletionAge === null || sustainable.depletionAge >= 85) &&
+        sustainableSpend > 0,
+      sustainableDepletionAge: sustainable.depletionAge,
       rrspRoom,
       insurance,
       retirementBalance: desired.series.find((p) => p.age === retirementAge)?.balance ?? 0,
@@ -710,6 +720,24 @@ function RetirementApp() {
       withdrawalPriority: d.withdrawalPriority,
     };
   }, [d]);
+
+  useEffect(() => {
+    const retirementAge = Number(d.retirementAge) || 65;
+    const rows = results.chartData
+      .filter(row => row.age >= retirementAge && row.age <= 85)
+      .map(row => ({
+        age: row.age,
+        currentIncome: Math.round(row.netPublicBenefits || 0),
+        currentExpense: Math.round((Number(d.desiredSpending) || 0) * Math.pow(1.02, Math.max(0, row.age - retirementAge))),
+        currentWithdrawal: Math.round(Object.values(row.withdrawals || {}).reduce((sum, value) => sum + (Number(value) || 0), 0)),
+        currentPortfolio: row.desired,
+        sustainableIncome: Math.round(row.sustainableNetPublicBenefits || 0),
+        sustainableExpense: Math.round(results.sustainableSpend * Math.pow(1.02, Math.max(0, row.age - retirementAge))),
+        sustainableWithdrawal: Math.round(Object.values(row.sustainableWithdrawals || {}).reduce((sum, value) => sum + (Number(value) || 0), 0)),
+        sustainablePortfolio: row.sustainable,
+      }));
+    if (rows.length) console.table(rows);
+  }, [results, d.desiredSpending, d.retirementAge]);
 
   const [validation, setValidation] = useState('');
   const panelRef = useRef(null);
@@ -724,7 +752,7 @@ function RetirementApp() {
   }, [step, reduceMotion]);
 
   const goTo = (next) => {
-    const target = Math.min(5, Math.max(1, next));
+    const target = Math.min(6, Math.max(1, next));
     if (target === step) return;
     setDirection(target > step ? 1 : -1);
     setStep(target);
@@ -787,6 +815,9 @@ function RetirementApp() {
                 <StepProtection d={d} set={set} onNext={goNext} onBack={goBack} />
               )}
               {step === 5 && (
+                <PortfolioStep d={d} set={set} onNext={goNext} onBack={goBack} />
+              )}
+              {step === 6 && (
                 <Results
                   d={d}
                   set={set}
@@ -886,7 +917,7 @@ export default function App() {
 ---------------------------------------------------------------------- */
 function StepAbout({ d, set, onNext }) {
   return (
-    <div className="mp-step-content">
+    <div className="mp-step-content mp-about-step">
       <div className="mp-step-body">
       <h1 className="mp-h1">Let us build the retirement snapshot together!!</h1>
       <p className="mp-sub">
@@ -986,7 +1017,7 @@ function StepSavings({ d, set, onNext, onBack }) {
 ---------------------------------------------------------------------- */
 function StepGoals({ d, set, onNext, onBack }) {
   return (
-    <div className="mp-step-content">
+    <div className="mp-step-content mp-goals-step">
       <div className="mp-step-body">
       <h1 className="mp-h1">What matters next?</h1>
       <p className="mp-sub">
@@ -1027,7 +1058,7 @@ function StepGoals({ d, set, onNext, onBack }) {
 ---------------------------------------------------------------------- */
 function StepProtection({ d, set, onNext, onBack }) {
   return (
-    <div className="mp-step-content">
+    <div className="mp-step-content mp-protection-step">
       <div className="mp-step-body">
       <h1 className="mp-h1">Look after what matters.</h1>
       <p className="mp-sub">
@@ -1065,7 +1096,7 @@ function StepProtection({ d, set, onNext, onBack }) {
           <ArrowLeft width={16} height={16} /> Back
         </button>
         <button className="mp-btn primary" type="button" onClick={onNext}>
-          See my results <ArrowRight width={16} height={16} />
+          Next: Portfolios <ArrowRight width={16} height={16} />
         </button>
       </div>
     </div>
@@ -1075,15 +1106,26 @@ function StepProtection({ d, set, onNext, onBack }) {
 /* ----------------------------------------------------------------------
    RESULTS
 ---------------------------------------------------------------------- */
-function PortfolioBuilder() {
+function PortfolioBuilder({ initialAmount, onApplyReturn }) {
   const portfolioColors = ["#879f3d", "#5f8f8a", "#c98b55", "#7c78a8", "#c76565", "#4d7894", "#a7a04f", "#9b6f8f"];
-  const [portfolioAmount, setPortfolioAmount] = useState(10000);
+  const [portfolioAmount, setPortfolioAmount] = useState(() => Math.max(0, Number(initialAmount) || 0));
   const [holdings, setHoldings] = useState([]);
+  const [returnModalOpen, setReturnModalOpen] = useState(false);
+  const promptedForReturn = useRef(false);
   const [provider, setProvider] = useState("All providers");
   const [allocationError, setAllocationError] = useState("");
   const total = holdings.reduce((sum, item) => sum + (Number(item.allocation) || 0), 0);
   const amount = Math.max(0, Number(portfolioAmount) || 0);
   const weightedMer = holdings.reduce((sum, item) => { const etf = PORTFOLIO_ETFS.find(fund => fund.ticker === item.ticker); return sum + (Number(item.allocation) || 0) * parseFloat(etf?.mer || 0); }, 0) / 100;
+  const weightedHistoricReturn = holdings.reduce((sum, item) => { const etf = PORTFOLIO_ETFS.find(fund => fund.ticker === item.ticker); return sum + (Number(item.allocation) || 0) * parseFloat(etf?.return1y || 0); }, 0) / 100;
+  const allocationComplete = Math.round(total * 100) === 10000;
+  useEffect(() => {
+    if (allocationComplete && !promptedForReturn.current) {
+      promptedForReturn.current = true;
+      setReturnModalOpen(true);
+    }
+    if (!allocationComplete) promptedForReturn.current = false;
+  }, [allocationComplete]);
   const addETF = (ticker) => {
     if (holdings.some(item => item.ticker === ticker)) return;
     setHoldings(prev => [...prev, { ticker, allocation: 0 }]);
@@ -1101,17 +1143,30 @@ function PortfolioBuilder() {
   let pieOffset = 0;
   const pieStops = holdings.map((item, index) => { const start = pieOffset; pieOffset += Math.max(0, Number(item.allocation) || 0); return `${portfolioColors[index % portfolioColors.length]} ${start}% ${Math.min(pieOffset, 100)}%`; });
   const pie = total > 0 ? `conic-gradient(${pieStops.join(", ")}, #e4ebe5 ${Math.min(total,100)}% 100%)` : "#e4ebe5";
-  return <div className="mp-portfolio-builder">
-    <div className="mp-portfolio-intro"><div><div className="mp-section-kicker">Build your mix</div><h2>Portfolio Construction</h2><p>Drag ETFs into your portfolio, then set the percentage you want each holding to represent.</p></div><div className="mp-portfolio-amount"><label htmlFor="portfolio-amount">Total portfolio amount</label><div className="mp-money-input"><span>$</span><input id="portfolio-amount" type="number" min="0" step="100" value={portfolioAmount} onChange={e => setPortfolioAmount(e.target.value)} /></div></div></div>
+  return <>
+  <div className="mp-portfolio-builder">
+    <div className="mp-portfolio-intro"><div><h1 className="mp-h1">Build your mix of portfolio.</h1><p className="mp-sub">Drag ETFs into your portfolio, then set the percentage you want each holding to represent.</p></div><div className="mp-portfolio-amount"><label htmlFor="portfolio-amount">Total portfolio amount</label><div className="mp-money-input"><span>$</span><input id="portfolio-amount" type="number" min="0" step="100" value={portfolioAmount} onChange={e => setPortfolioAmount(e.target.value)} /></div></div></div>
     <div className="mp-portfolio-layout">
       <aside className="mp-etf-library"><div className="mp-library-heading"><span>ETF library</span><span>{filtered.length}</span></div><select value={provider} onChange={e => setProvider(e.target.value)} aria-label="Filter ETFs by provider"><option>All providers</option><option>BMO</option><option>TD</option><option>Sun Life</option><option>iShares</option></select><div className="mp-etf-list">{filtered.map(etf => <button key={etf.ticker} type="button" draggable onDragStart={e => e.dataTransfer.setData("text/plain", etf.ticker)} onClick={() => addETF(etf.ticker)} className={`mp-etf-item ${holdings.some(item => item.ticker === etf.ticker) ? "added" : ""}`}><span className="mp-etf-ticker">{etf.ticker}</span><span><strong>{etf.name}</strong><small>{etf.provider} · MER {etf.mer} · Drag or click to add</small></span><ArrowRight width={13} height={13} /></button>)}</div></aside>
-      <section className="mp-portfolio-workspace"><div className="mp-pie-stage" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); addETF(e.dataTransfer.getData("text/plain")); }}><div className="mp-allocation-pie" style={{ background: pie }}><div><strong>{Math.round(total)}%</strong><span>allocated</span></div></div><div className="mp-pie-hint">Drop an ETF here to add it</div></div><div className="mp-holdings"><div className="mp-holdings-heading"><span>Your portfolio</span><span>{Math.round(total)} / 100%</span></div><div className="mp-portfolio-mer-row"><i />Weighted average MER {weightedMer.toFixed(2)}%</div>{holdings.length === 0 ? <div className="mp-empty-holdings">Your selected ETFs will appear here.</div> : holdings.map((item, index) => { const etf = PORTFOLIO_ETFS.find(fund => fund.ticker === item.ticker); return <div className="mp-holding-row" key={item.ticker}><div className="mp-holding-name"><i style={{ background: portfolioColors[index % portfolioColors.length] }} /><span><strong>{etf.ticker}</strong><small>{etf.name} · MER {etf.mer}</small></span></div><label><input type="number" min="0" max="100" step="1" value={item.allocation} onChange={e => setAllocation(item.ticker, e.target.value)} />%</label><strong className="mp-holding-dollar">{fmt0(amount * (Number(item.allocation) || 0) / 100)}</strong><button type="button" aria-label={`Remove ${etf.ticker}`} onClick={() => removeETF(etf.ticker)}>×</button></div>; })}</div><div className={`mp-portfolio-complete ${Math.round(total * 100) === 10000 ? "complete" : ""}`}>{Math.round(total * 100) === 10000 ? "Your portfolio is now 100% allocated." : `${Math.max(0, 100 - total).toFixed(total % 1 ? 1 : 0)}% remaining to allocate`}</div></section>
+      <section className="mp-portfolio-workspace"><div className="mp-pie-stage" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); addETF(e.dataTransfer.getData("text/plain")); }}><div className="mp-allocation-pie" style={{ background: pie }}><div><strong>{Math.round(total)}%</strong><span>allocated</span></div></div><div className="mp-pie-hint">Drop an ETF here to add it</div></div><div className="mp-holdings"><div className="mp-holdings-heading"><span>Your portfolio</span><span>{Math.round(total)} / 100%</span></div><div className="mp-portfolio-mer-row"><i />Weighted average MER {weightedMer.toFixed(2)}%</div><div className="mp-portfolio-return-row">Weighted average historic return {weightedHistoricReturn.toFixed(1)}%</div>{holdings.length === 0 ? <div className="mp-empty-holdings">Your selected ETFs will appear here.</div> : holdings.map((item, index) => { const etf = PORTFOLIO_ETFS.find(fund => fund.ticker === item.ticker); return <div className="mp-holding-row" key={item.ticker}><div className="mp-holding-name"><i style={{ background: portfolioColors[index % portfolioColors.length] }} /><span><strong>{etf.ticker}</strong><small>{etf.name} · MER {etf.mer}</small></span></div><label><input type="number" min="0" max="100" step="1" value={item.allocation} onChange={e => setAllocation(item.ticker, e.target.value)} />%</label><strong className="mp-holding-dollar">{fmt0(amount * (Number(item.allocation) || 0) / 100)}</strong><button type="button" aria-label={`Remove ${etf.ticker}`} onClick={() => removeETF(item.ticker)}>×</button></div>; })}</div><div className={`mp-portfolio-complete ${Math.round(total * 100) === 10000 ? "complete" : ""}`}>{Math.round(total * 100) === 10000 ? "Your portfolio is now 100% allocated." : `${Math.max(0, 100 - total).toFixed(total % 1 ? 1 : 0)}% remaining to allocate`}</div></section>
+    </div>
+  </div>
+  {returnModalOpen && typeof document !== "undefined" && document.body && createPortal(<div className="mp-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setReturnModalOpen(false); }}><section className="mp-modal" role="dialog" aria-modal="true" aria-labelledby="portfolio-return-modal-title"><div className="mp-modal-kicker">Accumulation modelling</div><h2 id="portfolio-return-modal-title">Apply your portfolio return?</h2><p className="mp-modal-sub">Your portfolio is 100% allocated. Choose how its accumulation growth should be modelled until retirement.</p><p className="mp-modal-sub"><strong>Weighted historic return: {weightedHistoricReturn.toFixed(1)}%</strong><br />Default assumption: {(ASSUMPTIONS.netReturn * 100).toFixed(2)}%</p><div className="mp-modal-actions"><button className="mp-btn primary" type="button" onClick={() => { onApplyReturn?.(weightedHistoricReturn / 100); setReturnModalOpen(false); }}>Apply weighted return</button><button className="mp-btn ghost" type="button" onClick={() => { onApplyReturn?.(null); setReturnModalOpen(false); }}>Keep default assumption</button></div></section></div>, document.body)}
+  </>;
+}
+
+function PortfolioStep({ d, set, onNext, onBack }) {
+  return <div className="mp-step-content mp-results-portfolio">
+    <div className="mp-step-body"><PortfolioBuilder initialAmount={Number(d.rrspBalance || 0) + Number(d.nonRegisteredBalance || 0) + Number(d.tfsaBalance || 0)} onApplyReturn={value => set("accumulationReturn")(value)} /></div>
+    <div className="mp-nav">
+      <button className="mp-btn primary" type="button" onClick={onBack}><ArrowLeft width={16} height={16} /> Back</button>
+      <button className="mp-btn primary" type="button" onClick={onNext}>Next: See my Results <ArrowRight width={16} height={16} /></button>
     </div>
   </div>;
 }
 
 function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowAssumptions }) {
-  const { chartData, depletionAge, sustainableSpend, hasSustainablePlan, rrspRoom, insurance } =
+  const { chartData, depletionAge, sustainableSpend, sustainableDepletionAge, hasSustainablePlan, rrspRoom, insurance } =
     results;
   const sustainable = depletionAge === null;
   const [sent, setSent] = useState(false);
@@ -1124,7 +1179,7 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
     <div className={`mp-step-content mp-results-${activeTab}`}>
       <div className="mp-step-body">
       <div className="mp-result-tabs" role="tablist" aria-label="Results sections">
-        {[['retirement', 'Retirement'], ['protection', 'Protection'], ['portfolio', 'Portfolio Construction'], ['contact', 'Contact Advisor']].map(([key, label]) => (
+        {[['retirement', 'Retirement'], ['protection', 'Protection'], ['contact', 'Contact Advisor']].map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={activeTab === key} className={`mp-result-tab ${activeTab === key ? 'active' : ''}`} onClick={() => setActiveTab(key)}>{label}</button>
         ))}
       </div>
@@ -1136,11 +1191,11 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
         retirementAge={Math.min(95, Math.max((Number(d.age) || 18) + 1, Number(d.retirementAge) || 65))}
         spending={Number(d.desiredSpending) || 0}
         sustainableSpend={sustainableSpend}
+        sustainableDepletionAge={sustainableDepletionAge}
         depletionAge={depletionAge}
         retirementTaxRate={results.retirementTaxRate}
         hasSustainablePlan={hasSustainablePlan}
       />
-
       <div className="mp-card mp-benefits-inline" style={{ marginBottom: 24 }}>
         <div className="mp-field">
           <label><input type="checkbox" checked={Boolean(d.includePublicBenefits)} onChange={e => set("includePublicBenefits")(e.target.checked)} /> Include CPP and OAS in this projection</label><span className="mp-tooltip" title="Use the estimates from My Service Canada Account when available.">?</span>
@@ -1173,11 +1228,11 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
           <option value="70-65">CPP at 70 and OAS at 65</option>
         </select>
       </div>
-      {benefitsModalOpen && <div className="mp-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setBenefitsModalOpen(false); }}><section className="mp-modal" role="dialog" aria-modal="true" aria-labelledby="benefits-modal-title"><button className="mp-modal-close" type="button" onClick={() => setBenefitsModalOpen(false)}>×</button><div className="mp-modal-kicker">Retirement income</div><h2 id="benefits-modal-title">Add CPP and OAS</h2><p className="mp-modal-sub">Use your Service Canada estimates when available.</p><label className="mp-toggle-row"><input type="checkbox" checked={Boolean(d.includePublicBenefits)} onChange={e => set("includePublicBenefits")(e.target.checked)} /> Include CPP and OAS in this projection</label>{d.includePublicBenefits && <div className="mp-modal-fields"><div className="mp-modal-section"><div className="mp-modal-section-title">CPP</div><SelectField label="Start age" value={d.cppStartAge} onChange={set("cppStartAge")} options={[60, 65, 70].map(v => ({ value: v, label: `Age ${v}` }))} /><div className="mp-field"><label>Monthly amount at age 65</label><input className="mp-input" type="number" min="0" value={d.cppMonthlyAt65} onChange={e => set("cppMonthlyAt65")(e.target.value)} /></div></div><div className="mp-modal-section"><div className="mp-modal-section-title">OAS</div><SelectField label="Start age" value={d.oasStartAge} onChange={set("oasStartAge")} options={[65, 70].map(v => ({ value: v, label: `Age ${v}` }))} /><div className="mp-field"><label>Monthly amount at age 65</label><input className="mp-input" type="number" min="0" value={d.oasMonthlyAt65} onChange={e => set("oasMonthlyAt65")(e.target.value)} /></div></div></div>}<button className="mp-btn primary mp-modal-done" type="button" onClick={() => setBenefitsModalOpen(false)}>Save changes</button></section></div>}
+      {benefitsModalOpen && typeof document !== "undefined" && document.body && createPortal(<div className="mp-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setBenefitsModalOpen(false); }}><section className="mp-modal" role="dialog" aria-modal="true" aria-labelledby="benefits-modal-title"><button className="mp-modal-close" type="button" onClick={() => setBenefitsModalOpen(false)}>×</button><div className="mp-modal-kicker">Retirement income</div><h2 id="benefits-modal-title">Add CPP and OAS</h2><p className="mp-modal-sub">Use your Service Canada estimates when available.</p><label className="mp-toggle-row"><input type="checkbox" checked={Boolean(d.includePublicBenefits)} onChange={e => set("includePublicBenefits")(e.target.checked)} /> Include CPP and OAS in this projection</label>{d.includePublicBenefits && <div className="mp-modal-fields"><div className="mp-modal-section"><div className="mp-modal-section-title">CPP</div><SelectField label="Start age" value={d.cppStartAge} onChange={set("cppStartAge")} options={[60, 65, 70].map(v => ({ value: v, label: `Age ${v}` }))} /><div className="mp-field"><label>Monthly amount at age 65</label><input className="mp-input" type="number" min="0" value={d.cppMonthlyAt65} onChange={e => set("cppMonthlyAt65")(e.target.value)} /></div></div><div className="mp-modal-section"><div className="mp-modal-section-title">OAS</div><SelectField label="Start age" value={d.oasStartAge} onChange={set("oasStartAge")} options={[65, 70].map(v => ({ value: v, label: `Age ${v}` }))} /><div className="mp-field"><label>Monthly amount at age 65</label><input className="mp-input" type="number" min="0" value={d.oasMonthlyAt65} onChange={e => set("oasMonthlyAt65")(e.target.value)} /></div></div></div>}<button className="mp-btn primary mp-modal-done" type="button" onClick={() => setBenefitsModalOpen(false)}>Save changes</button></section></div>, document.body)}
 
       </div>
 
-      <div className="mp-section-title">Your savings</div>
+      <div className="mp-section-title">Reminders</div>
       <div className="mp-cards mp-savings-cards">
         <div className="mp-card">
           <div className="mp-card-label">RRSP room / year</div>
@@ -1342,7 +1397,6 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
         )}
       </div>}
 
-      {activeTab === 'portfolio' && <PortfolioBuilder />}
       {activeTab === 'contact' && <LeadCapture d={d} set={set} sent={sent} status={leadStatus} />}
       </div>
       <div className="mp-nav">
