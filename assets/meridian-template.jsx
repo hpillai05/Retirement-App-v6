@@ -48,7 +48,7 @@ const pageVariantsReduced = {
    ASSUMPTIONS — editable defaults, shown transparently at the end
 ---------------------------------------------------------------------- */
 const ASSUMPTIONS = {
-  netReturn: 0.0425,
+  netReturn: 0.045,
   retirementReturn: 0.045,
   inflation: 0.02,
   lifeExpectancy: 95,
@@ -645,6 +645,7 @@ function RetirementApp() {
     name: "",
     email: "",
     phone: "",
+    portfolioHoldings: [],
   });
 
   const set = (key) => (val) => setD((prev) => ({ ...prev, [key]: val }));
@@ -899,7 +900,7 @@ function LandingPage({ onOpenPlanner }) {
         <div className="category-tabs" role="tablist">{categories.map((category) => <button key={category} className={activeCategory === category ? "selected" : ""} onClick={() => setActiveCategory(category)}>{category}</button>)}</div>
         <div className="news-grid">{visibleNews.map((item, index) => <article className={`news-card ${item.accent} ${index === 0 ? "featured" : ""}`} key={item.title}><div className="news-card-art"><span className="news-art-label">{item.category}</span><span className="news-art-number">0{index + 1}</span></div><div className="news-card-content"><div className="news-meta">{item.source} <span>·</span> {item.time}</div><h3>{item.title}</h3><p>{item.body}</p><a href={item.url} target="_blank" rel="noreferrer">Read perspective <ArrowRight width={14} height={14} /></a></div></article>)}</div>
       </section>
-      <section className="planner-promo"><div><div className="section-eyebrow">YOUR NEXT STEP</div><h2>Turn insight into a plan.</h2><p>See how your savings, spending and protection needs work together in one simple Canadian retirement view.</p></div><button className="landing-primary" onClick={onOpenPlanner}>Open the retirement app <ArrowRight width={17} height={17} /></button></section>
+      <section className="planner-promo" id="planner-promo"><div><div className="section-eyebrow">YOUR NEXT STEP</div><h2>Turn insight into a plan.</h2><p>See how your savings, spending and protection needs work together in one simple Canadian retirement view.</p></div><button className="landing-primary" onClick={onOpenPlanner}>Open the retirement app <ArrowRight width={17} height={17} /></button></section>
     </main>
     <footer className="landing-footer"><span>© 2026 Meridian</span><span>Perspectives for the long view.</span></footer>
   </div>;
@@ -1106,10 +1107,10 @@ function StepProtection({ d, set, onNext, onBack }) {
 /* ----------------------------------------------------------------------
    RESULTS
 ---------------------------------------------------------------------- */
-function PortfolioBuilder({ initialAmount, onApplyReturn }) {
+function PortfolioBuilder({ initialAmount, initialHoldings, onHoldingsChange, onApplyReturn }) {
   const portfolioColors = ["#879f3d", "#5f8f8a", "#c98b55", "#7c78a8", "#c76565", "#4d7894", "#a7a04f", "#9b6f8f"];
   const [portfolioAmount, setPortfolioAmount] = useState(() => Math.max(0, Number(initialAmount) || 0));
-  const [holdings, setHoldings] = useState([]);
+  const [holdings, setHoldings] = useState(() => Array.isArray(initialHoldings) ? initialHoldings : []);
   const [returnModalOpen, setReturnModalOpen] = useState(false);
   const promptedForReturn = useRef(false);
   const [provider, setProvider] = useState("All providers");
@@ -1126,19 +1127,24 @@ function PortfolioBuilder({ initialAmount, onApplyReturn }) {
     }
     if (!allocationComplete) promptedForReturn.current = false;
   }, [allocationComplete]);
+  const commitHoldings = (next) => {
+    setHoldings(next);
+    onHoldingsChange?.(next);
+  };
   const addETF = (ticker) => {
     if (holdings.some(item => item.ticker === ticker)) return;
-    setHoldings(prev => [...prev, { ticker, allocation: 0 }]);
+    commitHoldings([...holdings, { ticker, allocation: 0 }]);
   };
-  const setAllocation = (ticker, value) => setHoldings(prev => {
+  const setAllocation = (ticker, value) => {
     const requested = Math.max(0, Number(value) || 0);
-    const otherTotal = prev.reduce((sum, item) => item.ticker === ticker ? sum : sum + (Number(item.allocation) || 0), 0);
+    const otherTotal = holdings.reduce((sum, item) => item.ticker === ticker ? sum : sum + (Number(item.allocation) || 0), 0);
     const maximum = Math.max(0, 100 - otherTotal);
     if (requested > maximum) window.alert("Portfolio allocations cannot go above 100%.");
     setAllocationError(requested > maximum ? "Portfolio allocations cannot go above 100%." : "");
-    return prev.map(item => item.ticker === ticker ? { ...item, allocation: Math.min(requested, maximum) } : item);
-  });
-  const removeETF = (ticker) => setHoldings(prev => prev.filter(item => item.ticker !== ticker));
+    commitHoldings(holdings.map(item => item.ticker === ticker ? { ...item, allocation: Math.min(requested, maximum) } : item));
+  };
+  const removeETF = (ticker) => commitHoldings(holdings.filter(item => item.ticker !== ticker));
+  const clearPortfolio = () => { commitHoldings([]); onApplyReturn?.(null); setReturnModalOpen(false); };
   const filtered = PORTFOLIO_ETFS.filter(etf => provider === "All providers" || etf.provider === provider);
   let pieOffset = 0;
   const pieStops = holdings.map((item, index) => { const start = pieOffset; pieOffset += Math.max(0, Number(item.allocation) || 0); return `${portfolioColors[index % portfolioColors.length]} ${start}% ${Math.min(pieOffset, 100)}%`; });
@@ -1148,7 +1154,7 @@ function PortfolioBuilder({ initialAmount, onApplyReturn }) {
     <div className="mp-portfolio-intro"><div><h1 className="mp-h1">Build your mix of portfolio.</h1><p className="mp-sub">Drag ETFs into your portfolio, then set the percentage you want each holding to represent.</p></div><div className="mp-portfolio-amount"><label htmlFor="portfolio-amount">Total portfolio amount</label><div className="mp-money-input"><span>$</span><input id="portfolio-amount" type="number" min="0" step="100" value={portfolioAmount} onChange={e => setPortfolioAmount(e.target.value)} /></div></div></div>
     <div className="mp-portfolio-layout">
       <aside className="mp-etf-library"><div className="mp-library-heading"><span>ETF library</span><span>{filtered.length}</span></div><select value={provider} onChange={e => setProvider(e.target.value)} aria-label="Filter ETFs by provider"><option>All providers</option><option>BMO</option><option>TD</option><option>Sun Life</option><option>iShares</option></select><div className="mp-etf-list">{filtered.map(etf => <button key={etf.ticker} type="button" draggable onDragStart={e => e.dataTransfer.setData("text/plain", etf.ticker)} onClick={() => addETF(etf.ticker)} className={`mp-etf-item ${holdings.some(item => item.ticker === etf.ticker) ? "added" : ""}`}><span className="mp-etf-ticker">{etf.ticker}</span><span><strong>{etf.name}</strong><small>{etf.provider} · MER {etf.mer} · Drag or click to add</small></span><ArrowRight width={13} height={13} /></button>)}</div></aside>
-      <section className="mp-portfolio-workspace"><div className="mp-pie-stage" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); addETF(e.dataTransfer.getData("text/plain")); }}><div className="mp-allocation-pie" style={{ background: pie }}><div><strong>{Math.round(total)}%</strong><span>allocated</span></div></div><div className="mp-pie-hint">Drop an ETF here to add it</div></div><div className="mp-holdings"><div className="mp-holdings-heading"><span>Your portfolio</span><span>{Math.round(total)} / 100%</span></div><div className="mp-portfolio-mer-row"><i />Weighted average MER {weightedMer.toFixed(2)}%</div><div className="mp-portfolio-return-row">Weighted average historic return {weightedHistoricReturn.toFixed(1)}%</div>{holdings.length === 0 ? <div className="mp-empty-holdings">Your selected ETFs will appear here.</div> : holdings.map((item, index) => { const etf = PORTFOLIO_ETFS.find(fund => fund.ticker === item.ticker); return <div className="mp-holding-row" key={item.ticker}><div className="mp-holding-name"><i style={{ background: portfolioColors[index % portfolioColors.length] }} /><span><strong>{etf.ticker}</strong><small>{etf.name} · MER {etf.mer}</small></span></div><label><input type="number" min="0" max="100" step="1" value={item.allocation} onChange={e => setAllocation(item.ticker, e.target.value)} />%</label><strong className="mp-holding-dollar">{fmt0(amount * (Number(item.allocation) || 0) / 100)}</strong><button type="button" aria-label={`Remove ${etf.ticker}`} onClick={() => removeETF(item.ticker)}>×</button></div>; })}</div><div className={`mp-portfolio-complete ${Math.round(total * 100) === 10000 ? "complete" : ""}`}>{Math.round(total * 100) === 10000 ? "Your portfolio is now 100% allocated." : `${Math.max(0, 100 - total).toFixed(total % 1 ? 1 : 0)}% remaining to allocate`}</div></section>
+      <section className="mp-portfolio-workspace"><div className="mp-pie-stage" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); addETF(e.dataTransfer.getData("text/plain")); }}><div className="mp-allocation-pie" style={{ background: pie }}><div><strong>{Math.round(total)}%</strong><span>allocated</span></div></div><div className="mp-pie-hint">Drop an ETF here to add it</div></div><div className="mp-holdings"><div className="mp-holdings-heading"><span>Your portfolio</span><span>{Math.round(total)} / 100%</span></div><div className="mp-portfolio-mer-row"><i />Weighted average MER {weightedMer.toFixed(2)}%</div><div className="mp-portfolio-return-row">Weighted average historic return {weightedHistoricReturn.toFixed(1)}%</div>{holdings.length === 0 ? <div className="mp-empty-holdings">Your selected ETFs will appear here.</div> : holdings.map((item, index) => { const etf = PORTFOLIO_ETFS.find(fund => fund.ticker === item.ticker); return <div className="mp-holding-row" key={item.ticker}><div className="mp-holding-name"><i style={{ background: portfolioColors[index % portfolioColors.length] }} /><span><strong>{etf.ticker}</strong><small>{etf.name} · MER {etf.mer}</small></span></div><label><input type="number" min="0" max="100" step="1" value={item.allocation} onChange={e => setAllocation(item.ticker, e.target.value)} />%</label><strong className="mp-holding-dollar">{fmt0(amount * (Number(item.allocation) || 0) / 100)}</strong><button type="button" aria-label={`Remove ${etf.ticker}`} onClick={() => removeETF(item.ticker)}>×</button></div>; })}</div><div className={`mp-portfolio-complete ${Math.round(total * 100) === 10000 ? "complete" : ""}`}>{Math.round(total * 100) === 10000 ? "Your portfolio is now 100% allocated." : `${Math.max(0, 100 - total).toFixed(total % 1 ? 1 : 0)}% remaining to allocate`}</div>{holdings.length > 0 && <button className="mp-portfolio-clear" type="button" onClick={clearPortfolio}>Clear portfolio</button>}</section>
     </div>
   </div>
   {returnModalOpen && typeof document !== "undefined" && document.body && createPortal(<div className="mp-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setReturnModalOpen(false); }}><section className="mp-modal" role="dialog" aria-modal="true" aria-labelledby="portfolio-return-modal-title"><div className="mp-modal-kicker">Accumulation modelling</div><h2 id="portfolio-return-modal-title">Apply your portfolio return?</h2><p className="mp-modal-sub">Your portfolio is 100% allocated. Choose how its accumulation growth should be modelled until retirement.</p><p className="mp-modal-sub"><strong>Weighted historic return: {weightedHistoricReturn.toFixed(1)}%</strong><br />Default assumption: {(ASSUMPTIONS.netReturn * 100).toFixed(2)}%</p><div className="mp-modal-actions"><button className="mp-btn primary" type="button" onClick={() => { onApplyReturn?.(weightedHistoricReturn / 100); setReturnModalOpen(false); }}>Apply weighted return</button><button className="mp-btn ghost" type="button" onClick={() => { onApplyReturn?.(null); setReturnModalOpen(false); }}>Keep default assumption</button></div></section></div>, document.body)}
@@ -1157,7 +1163,7 @@ function PortfolioBuilder({ initialAmount, onApplyReturn }) {
 
 function PortfolioStep({ d, set, onNext, onBack }) {
   return <div className="mp-step-content mp-results-portfolio">
-    <div className="mp-step-body"><PortfolioBuilder initialAmount={Number(d.rrspBalance || 0) + Number(d.nonRegisteredBalance || 0) + Number(d.tfsaBalance || 0)} onApplyReturn={value => set("accumulationReturn")(value)} /></div>
+    <div className="mp-step-body"><PortfolioBuilder initialAmount={Number(d.rrspBalance || 0) + Number(d.nonRegisteredBalance || 0) + Number(d.tfsaBalance || 0)} initialHoldings={d.portfolioHoldings} onHoldingsChange={value => set("portfolioHoldings")(value)} onApplyReturn={value => set("accumulationReturn")(value)} /></div>
     <div className="mp-nav">
       <button className="mp-btn primary" type="button" onClick={onBack}><ArrowLeft width={16} height={16} /> Back</button>
       <button className="mp-btn primary" type="button" onClick={onNext}>Next: See my Results <ArrowRight width={16} height={16} /></button>
@@ -1173,16 +1179,19 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
   const [leadStatus, setLeadStatus] = useState('');
   const [activeTab, setActiveTab] = useState('retirement');
   const [benefitsModalOpen, setBenefitsModalOpen] = useState(false);
+  const [advisorModalOpen, setAdvisorModalOpen] = useState(false);
   const [showProtectionAssumptions, setShowProtectionAssumptions] = useState(true);
 
   return (
     <div className={`mp-step-content mp-results-${activeTab}`}>
       <div className="mp-step-body">
       <div className="mp-result-tabs" role="tablist" aria-label="Results sections">
-        {[['retirement', 'Retirement'], ['protection', 'Protection'], ['contact', 'Contact Advisor']].map(([key, label]) => (
+        {[['retirement', 'Retirement Plan'], ['protection', 'Protect your family']].map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={activeTab === key} className={`mp-result-tab ${activeTab === key ? 'active' : ''}`} onClick={() => setActiveTab(key)}>{label}</button>
         ))}
+        <button className="mp-results-contact-button" type="button" onClick={() => setAdvisorModalOpen(true)}>Contact Advisor <ArrowRight width={15} height={15} /></button>
       </div>
+      {advisorModalOpen && typeof document !== "undefined" && document.body && createPortal(<div className="mp-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setAdvisorModalOpen(false); }}><section className="mp-modal mp-advisor-modal" role="dialog" aria-modal="true" aria-labelledby="advisor-modal-title"><button className="mp-modal-close" type="button" onClick={() => setAdvisorModalOpen(false)}>×</button><div className="mp-modal-kicker">Contact Advisor</div><h2 id="advisor-modal-title">Turn insight into a plan.</h2><LeadCapture d={d} set={set} sent={sent} status={leadStatus} /><button className="mp-btn primary mp-modal-done" type="button" disabled={leadStatus === 'saving'} onClick={async () => { if (!d.name.trim() || !/^\S+@\S+\.\S+$/.test(d.email) || d.phone.trim().length < 7) { setLeadStatus('Please enter your name, a valid email, and a phone number.'); return; } setLeadStatus('saving'); const url = import.meta.env.VITE_SUPABASE_URL; const key = import.meta.env.VITE_SUPABASE_ANON_KEY; if (!url || !key) { setLeadStatus('Add your Supabase environment variables to enable submissions.'); return; } try { const response = await fetch(`${url}/rest/v1/leads`, { method:'POST', headers:{ apikey:key, Authorization:`Bearer ${key}`, 'Content-Type':'application/json', Prefer:'return=minimal' }, body:JSON.stringify({ name:d.name.trim(), email:d.email.trim(), phone:d.phone.trim() }) }); if (!response.ok) throw new Error('Lead submission failed'); setSent(true); setLeadStatus(''); } catch { setLeadStatus('We could not save that right now. Please try again.'); } }}> {sent ? 'Submitted' : 'Submit'} </button></section></div>, document.body)}
 
       {activeTab === 'retirement' && <>
 
@@ -1273,6 +1282,7 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
           </div>
         </div>
         <div className="mp-card">
+          <button className="mp-btn primary mp-protection-download" type="button" onClick={() => downloadExcel(d, results)}>Download Excel summary</button>
           <div className="mp-card-label">Critical illness shortfall</div>
           <div className="mp-card-value">{fmt0(insurance.ciGap)}</div>
           <div className="mp-card-note">
@@ -1306,9 +1316,6 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
         </tbody></table>}
       </div>
 
-      <button className="mp-btn primary" type="button" onClick={() => downloadExcel(d, results)}>
-        Download Excel summary
-      </button>
       </>}
 
       {activeTab === 'retirement' && <div className="mp-assumptions">
@@ -1432,8 +1439,8 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
             Continue
           </button>
         ) : activeTab !== 'contact' ? (
-          <button className="mp-btn primary" type="button" onClick={() => setActiveTab(activeTab === 'retirement' ? 'protection' : 'contact')}>
-            {activeTab === 'retirement' ? 'View protection' : 'Talk with an advisor'} <ArrowRight width={16} height={16} />
+          <button className="mp-btn primary" type="button" onClick={() => setActiveTab(activeTab === 'retirement' ? 'protection' : 'retirement')}>
+            {activeTab === 'retirement' ? 'View protection' : 'View Retirement Plan'} <ArrowRight width={16} height={16} />
           </button>
         ) : (
           <div className="mp-nav-spacer" />

@@ -598,6 +598,12 @@ button.mp-select {
   .mp-savings-form { gap:36px; }
   .mp-savings-row, .mp-savings-row.three { grid-template-columns:1fr; gap:24px; }
 }
+.mp-results-protection .mp-nav { width:100%; max-width:860px !important; }
+.mp-protection-download { margin:0 0 14px auto; font-size:11px; height:34px; min-height:34px; padding:0 14px; }
+.mp-results-protection .mp-cards > .mp-card { position:relative; padding-top:56px; }
+.mp-results-protection .mp-protection-download { position:absolute; top:8px; right:0; margin:0; }
+.mp-results-retirement .mp-nav { width:100%; max-width:860px !important; }
+.mp-results-retirement .mp-nav > button:last-child { margin-left:auto; }
 .mp-results-retirement .mp-result-tabs { order:0; }
 .mp-results-retirement .mp-benefits-card { order:1; }
 .mp-results-retirement .mp-dot-chart { order:2; }
@@ -640,6 +646,21 @@ button.mp-select {
 .mp-results-contact .mp-result-tabs { justify-content:flex-start; }
 .mp-results-protection .mp-cards,
 .mp-results-contact .mp-lead { text-align:left; }
+
+.landing-contact-button { border:1px solid #183329; border-radius:99px; background:#fff; color:#183329; padding:10px 16px; font:550 12px var(--font); cursor:pointer; }
+.planner-promo.is-contact { align-items:flex-start; }
+.landing-contact-form { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; min-width:min(560px,48%); }
+.landing-contact-form input { min-width:0; padding:12px; border:1px solid #cbd8cd; border-radius:8px; background:#fff; color:#183329; font:13px var(--font); }
+.landing-contact-form .landing-primary { grid-column:1/-1; justify-self:end; }
+.landing-contact-status { grid-column:1/-1; color:#183329; font-size:11px; }
+.mp-results-contact-button { margin-left:auto; display:inline-flex; align-items:center; gap:7px; border:0; border-radius:99px; background:var(--accent); color:#fff; padding:10px 16px; font:550 12px var(--font); cursor:pointer; box-shadow:0 6px 18px color-mix(in srgb, var(--accent) 28%, transparent); }
+.mp-results-contact-button:hover { background:color-mix(in srgb, var(--accent) 88%, #183329); }
+.mp-results-protection .mp-nav > button:last-child { margin-left:auto; }
+.mp-results-protection .mp-nav { max-width:860px; }
+.mp-advisor-modal .mp-lead { margin-top:14px; }
+.mp-advisor-modal .mp-lead-title { display:none; }
+.mp-advisor-modal .mp-lead-sub { margin-top:0; }
+@media(max-width:700px){.landing-contact-form{grid-template-columns:1fr;min-width:0;width:100%;margin-top:20px}.landing-contact-form .landing-primary{justify-self:start}.landing-contact-status{grid-column:auto}}
 .mp-results-portfolio .mp-step-body { align-items:stretch; text-align:left; }
 .mp-results-portfolio .mp-result-tabs,
 .mp-results-portfolio .mp-portfolio-builder { width:100%; max-width:860px; margin-left:auto; margin-right:auto; color:#000; }
@@ -691,6 +712,7 @@ button.mp-select {
 .mp-portfolio-mer-row i { display:inline-block; width:18px; height:3px; border-radius:2px; background:#c76565; }
 .mp-portfolio-mer-row i { display:none; }
 .mp-portfolio-return-row { margin:-6px 0 10px; color:#000; font-size:9px; font-weight:500; }
+.mp-portfolio-clear { display:block; margin:12px 0 0 auto; border:0; background:transparent; color:var(--accent); font-size:10px; font-weight:650; cursor:pointer; text-decoration:underline; }
 .mp-calculation-card { width:100%; max-width:860px; margin:24px auto; padding:16px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.62); }
 .mp-calculation-scroll { overflow-x:auto; }
 .mp-calculation-table { width:100%; border-collapse:collapse; color:var(--ink); font-size:10px; white-space:nowrap; }
@@ -1195,3 +1217,4 @@ html[data-theme="dark"] .mp-line-canvas line[stroke="#c7cbc5"],
   .mp-results-retirement .mp-chart-legend>span:first-of-type,
   .mp-results-retirement .mp-chart-legend>span:last-of-type { grid-column:1; }
 }
+.mp-results-protection .mp-nav { width:100%; max-width:860px !important; }
