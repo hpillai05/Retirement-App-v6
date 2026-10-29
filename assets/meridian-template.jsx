@@ -569,8 +569,8 @@ const STEP_META = [
   { key: 2, label: "Your Finances", icon: PiggyBank },
   { key: 3, label: "Your Goals", icon: Target },
   { key: 4, label: "Your Coverage", icon: ShieldCheck },
-  { key: 5, label: "Portfolios", icon: Compass },
-  { key: 6, label: "Results", icon: Compass },
+  { key: 5, label: "Your Portfolios", icon: Compass },
+  { key: 6, label: "Results for you", icon: Compass },
 ];
 
 function Rail({ step, onNavigate }) {
@@ -1052,7 +1052,7 @@ function StepProtection({ d, set, onNext, onBack }) {
 /* ----------------------------------------------------------------------
    RESULTS
 ---------------------------------------------------------------------- */
-function PortfolioBuilder({ initialAmount, initialHoldings, onHoldingsChange, onApplyReturn }) {
+function PortfolioBuilder({ initialAmount, initialHoldings, onHoldingsChange, onApplyReturn, onNext, onBack }) {
   const portfolioColors = ["#879f3d", "#5f8f8a", "#c98b55", "#7c78a8", "#c76565", "#4d7894", "#a7a04f", "#9b6f8f"];
   const [portfolioAmount, setPortfolioAmount] = useState(() => Math.max(0, Number(initialAmount) || 0));
   const [holdings, setHoldings] = useState(() => Array.isArray(initialHoldings) ? initialHoldings : []);
@@ -1096,11 +1096,11 @@ function PortfolioBuilder({ initialAmount, initialHoldings, onHoldingsChange, on
   const pie = total > 0 ? `conic-gradient(${pieStops.join(", ")}, #e4ebe5 ${Math.min(total,100)}% 100%)` : "#e4ebe5";
   return <>
   <div className="mp-portfolio-builder">
-    <div className="mp-portfolio-intro"><div><h1 className="mp-h1">Build your mix of portfolio.</h1><p className="mp-sub">Drag ETFs into your portfolio, then set the percentage you want each holding to represent.</p></div><div className="mp-portfolio-amount"><label htmlFor="portfolio-amount">Total portfolio amount</label><div className="mp-money-input"><span>$</span><input id="portfolio-amount" type="number" min="0" step="100" value={portfolioAmount} onChange={e => setPortfolioAmount(e.target.value)} /></div></div></div>
-    <div className="mp-portfolio-layout">
+    <div className="mp-about-header mp-portfolio-header"><div><h1 className="mp-h1">Build your mix of portfolio.</h1><p className="mp-sub">Drag ETFs into your portfolio, then set the percentage you want each holding to represent.</p></div><div className="mp-portfolio-amount"><label htmlFor="portfolio-amount">Total portfolio amount</label><div className="mp-money-input"><span>$</span><input id="portfolio-amount" type="number" min="0" step="100" value={portfolioAmount} onChange={e => setPortfolioAmount(e.target.value)} /></div></div></div>
+    <div className="mp-portfolio-panel"><div className="mp-portfolio-layout">
       <aside className="mp-etf-library"><div className="mp-library-heading"><span>ETF library</span><span>{filtered.length}</span></div><select value={provider} onChange={e => setProvider(e.target.value)} aria-label="Filter ETFs by provider"><option>All providers</option><option>BMO</option><option>TD</option><option>Sun Life</option><option>iShares</option></select><div className="mp-etf-list">{filtered.map(etf => <button key={etf.ticker} type="button" draggable onDragStart={e => e.dataTransfer.setData("text/plain", etf.ticker)} onClick={() => addETF(etf.ticker)} className={`mp-etf-item ${holdings.some(item => item.ticker === etf.ticker) ? "added" : ""}`}><span className="mp-etf-ticker">{etf.ticker}</span><span><strong>{etf.name}</strong><small>{etf.provider} · MER {etf.mer} · Drag or click to add</small></span><ArrowRight width={13} height={13} /></button>)}</div></aside>
       <section className="mp-portfolio-workspace"><div className="mp-pie-stage" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); addETF(e.dataTransfer.getData("text/plain")); }}><div className="mp-allocation-pie" style={{ background: pie }}><div><strong>{Math.round(total)}%</strong><span>allocated</span></div></div><div className="mp-pie-hint">Drop an ETF here to add it</div></div><div className="mp-holdings"><div className="mp-holdings-heading"><span>Your portfolio</span><span>{Math.round(total)} / 100%</span></div><div className="mp-portfolio-mer-row"><i />Weighted average MER {weightedMer.toFixed(2)}%</div><div className="mp-portfolio-return-row">Weighted average historic return {weightedHistoricReturn.toFixed(1)}%</div>{holdings.length === 0 ? <div className="mp-empty-holdings">Your selected ETFs will appear here.</div> : holdings.map((item, index) => { const etf = PORTFOLIO_ETFS.find(fund => fund.ticker === item.ticker); return <div className="mp-holding-row" key={item.ticker}><div className="mp-holding-name"><i style={{ background: portfolioColors[index % portfolioColors.length] }} /><span><strong>{etf.ticker}</strong><small>{etf.name} · MER {etf.mer}</small></span></div><label><input type="number" min="0" max="100" step="1" value={item.allocation} onChange={e => setAllocation(item.ticker, e.target.value)} />%</label><strong className="mp-holding-dollar">{fmt0(amount * (Number(item.allocation) || 0) / 100)}</strong><button type="button" aria-label={`Remove ${etf.ticker}`} onClick={() => removeETF(item.ticker)}>×</button></div>; })}</div><div className={`mp-portfolio-complete ${Math.round(total * 100) === 10000 ? "complete" : ""}`}>{Math.round(total * 100) === 10000 ? "Your portfolio is now 100% allocated." : `${Math.max(0, 100 - total).toFixed(total % 1 ? 1 : 0)}% remaining to allocate`}</div>{holdings.length > 0 && <button className="mp-portfolio-clear" type="button" onClick={clearPortfolio}>Clear portfolio</button>}</section>
-    </div>
+    </div><div className="mp-portfolio-inline-nav"><button className="mp-btn primary" type="button" onClick={onBack}><ArrowLeft width={16} height={16} /> Back</button><button className="mp-btn primary" type="button" onClick={onNext}>Next: See my Results <ArrowRight width={16} height={16} /></button></div></div>
   </div>
   {returnModalOpen && typeof document !== "undefined" && document.body && createPortal(<div className="mp-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setReturnModalOpen(false); }}><section className="mp-modal" role="dialog" aria-modal="true" aria-labelledby="portfolio-return-modal-title"><div className="mp-modal-kicker">Accumulation modelling</div><h2 id="portfolio-return-modal-title">Apply your portfolio return?</h2><p className="mp-modal-sub">Your portfolio is 100% allocated. Choose how its accumulation growth should be modelled until retirement.</p><p className="mp-modal-sub"><strong>Weighted historic return: {weightedHistoricReturn.toFixed(1)}%</strong><br />Default assumption: {(ASSUMPTIONS.netReturn * 100).toFixed(2)}%</p><div className="mp-modal-actions"><button className="mp-btn primary" type="button" onClick={() => { onApplyReturn?.(weightedHistoricReturn / 100); setReturnModalOpen(false); }}>Apply weighted return</button><button className="mp-btn ghost" type="button" onClick={() => { onApplyReturn?.(null); setReturnModalOpen(false); }}>Keep default assumption</button></div></section></div>, document.body)}
   </>;
@@ -1108,11 +1108,7 @@ function PortfolioBuilder({ initialAmount, initialHoldings, onHoldingsChange, on
 
 function PortfolioStep({ d, set, onNext, onBack }) {
   return <div className="mp-step-content mp-results-portfolio">
-    <div className="mp-step-body"><PortfolioBuilder initialAmount={Number(d.rrspBalance || 0) + Number(d.nonRegisteredBalance || 0) + Number(d.tfsaBalance || 0)} initialHoldings={d.portfolioHoldings} onHoldingsChange={value => set("portfolioHoldings")(value)} onApplyReturn={value => set("accumulationReturn")(value)} /></div>
-    <div className="mp-nav">
-      <button className="mp-btn primary" type="button" onClick={onBack}><ArrowLeft width={16} height={16} /> Back</button>
-      <button className="mp-btn primary" type="button" onClick={onNext}>Next: See my Results <ArrowRight width={16} height={16} /></button>
-    </div>
+    <div className="mp-step-body"><PortfolioBuilder initialAmount={Number(d.rrspBalance || 0) + Number(d.nonRegisteredBalance || 0) + Number(d.tfsaBalance || 0)} initialHoldings={d.portfolioHoldings} onHoldingsChange={value => set("portfolioHoldings")(value)} onApplyReturn={value => set("accumulationReturn")(value)} onNext={onNext} onBack={onBack} /></div>
   </div>;
 }
 

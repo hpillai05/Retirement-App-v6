@@ -628,6 +628,7 @@ button.mp-select {
 .mp-coverage-panel .mp-about-image img { object-fit:cover; object-position:center center; }
 .mp-main { max-width:1180px; padding-left:28px; padding-right:28px; }
 @media (max-width:700px){.mp-about-header{padding:32px 24px 28px}.mp-about-panel{grid-template-columns:1fr}.mp-about-panel .mp-grid{padding:28px 24px}.mp-about-inline-nav,.mp-finances-inline-nav{padding:0 24px 24px}.mp-finances-panel .mp-savings-form{padding:28px 24px 10px}.mp-about-image{height:220px;min-height:220px;order:-1}}
+@media (max-width:700px){.mp-results-portfolio .mp-portfolio-header{display:block;padding:32px 24px 28px}.mp-results-portfolio .mp-portfolio-amount{margin-top:22px;width:max-content}.mp-results-portfolio .mp-portfolio-panel{padding:20px 16px 24px}.mp-results-portfolio .mp-portfolio-layout{grid-template-columns:1fr}}
 .mp-excel-icon { display:inline-grid; place-items:center; width:17px; height:17px; border-radius:3px; background:#217346; color:#fff; font-size:10px; font-weight:750; line-height:1; }
 .mp-results-retirement .mp-result-tabs { order:0; }
 .mp-results-retirement .mp-benefits-card { order:1; }
@@ -689,6 +690,22 @@ button.mp-select {
 .mp-results-portfolio .mp-step-body { align-items:stretch; text-align:left; }
 .mp-results-portfolio .mp-result-tabs,
 .mp-results-portfolio .mp-portfolio-builder { width:100%; max-width:860px; margin-left:auto; margin-right:auto; color:#000; }
+.mp-results-portfolio .mp-portfolio-builder { max-width:none; }
+.mp-results-portfolio .mp-portfolio-header { display:flex; align-items:flex-end; justify-content:space-between; gap:28px; padding:42px 48px 34px; }
+.mp-results-portfolio .mp-portfolio-header .mp-h1 { margin:0 0 12px; color:#f4f7ea; }
+.mp-results-portfolio .mp-portfolio-header .mp-sub { margin:0; max-width:560px; color:#fff !important; }
+.mp-results-portfolio .mp-portfolio-panel { padding:26px 28px 30px; border-radius:0 0 18px 18px; background:#dfe9ba; }
+.mp-results-portfolio .mp-portfolio-inline-nav { display:flex; justify-content:space-between; align-items:center; padding:24px 0 0; }
+.mp-results-portfolio .mp-portfolio-amount { flex-shrink:0; margin:0; }
+.mp-results-portfolio .mp-portfolio-amount label { color:#f4f7ea; }
+.mp-results-portfolio .mp-money-input { border-color:rgba(244,247,234,.55); background:rgba(255,255,255,.16); color:#f4f7ea; }
+.mp-results-portfolio .mp-money-input span,
+.mp-results-portfolio .mp-money-input input { color:#f4f7ea; }
+.mp-results-portfolio .mp-etf-library,
+.mp-results-portfolio .mp-portfolio-workspace { border-color:#cbd8a6; background:rgba(255,255,255,.62); }
+.mp-results-portfolio .mp-pie-stage { background:#eef3d5; border-color:#b8c88b; }
+.mp-results-portfolio .mp-allocation-pie::before { background:#eef3d5; }
+.mp-results-portfolio .mp-portfolio-layout { max-width:none; }
 .mp-results-portfolio .mp-result-tabs { justify-content:flex-start; }
 .mp-results-portfolio .mp-nav { max-width:860px; }
 .mp-portfolio-intro { display:block; padding:0 0 12px; text-align:left; }
@@ -709,7 +726,7 @@ button.mp-select {
 .mp-money-input { display:flex; align-items:center; width:150px; height:38px; padding:0 10px; border:1px solid var(--input-border); border-radius:8px; background:var(--surface); color:var(--ink); }
 .mp-money-input span { color:var(--text-secondary); }
 .mp-money-input input { width:100%; border:0; outline:0; background:transparent; color:var(--ink); text-align:right; font-size:16px; font-weight:600; }
-.mp-portfolio-layout { display:grid; grid-template-columns:280px minmax(0,1fr); gap:18px; align-items:start; }
+.mp-portfolio-layout { display:grid; grid-template-columns:340px minmax(0,1fr); gap:18px; align-items:start; }
 .mp-etf-library, .mp-portfolio-workspace { min-width:0; border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,.62); }
 .mp-etf-library { padding:14px; }
 .mp-library-heading, .mp-holdings-heading { display:flex; justify-content:space-between; align-items:center; color:var(--ink); font-size:12px; font-weight:650; }
@@ -721,7 +738,7 @@ button.mp-select {
 .mp-etf-item:active { cursor:grabbing; }
 .mp-etf-item>span:nth-child(2) { min-width:0; flex:1; }
 .mp-etf-ticker { width:42px; color:var(--accent); font-size:11px; font-weight:700; }
-.mp-etf-item strong, .mp-etf-item small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mp-etf-item strong, .mp-etf-item small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:normal; }
 .mp-etf-item strong { font-size:10px; font-weight:550; }
 .mp-etf-item small { margin-top:2px; color:var(--text-tertiary); font-size:9px; }
 .mp-portfolio-workspace { padding:18px; }
@@ -764,6 +781,7 @@ button.mp-select {
 .mp-holding-row button { border:0; background:transparent; color:var(--text-tertiary); cursor:pointer; font-size:18px; }
 .mp-portfolio-complete { margin-top:16px; padding:10px; border-radius:7px; background:#f7e3e3; color:#8b3434; font-size:11px; font-weight:600; text-align:center; }
 .mp-portfolio-complete.complete { background:#dfe9ba; color:#456a3d; }
+.mp-results-portfolio .mp-portfolio-complete:not(.complete) { background:#183329; color:#f4f7ea; }
 .mp-results-retirement .mp-projection-readout { align-items:stretch; }
 .mp-results-retirement .mp-projection-readout > span { min-height:38px; }
 .mp-results-retirement .mp-projection-readout > .mp-age-badge { min-height:84px; }
