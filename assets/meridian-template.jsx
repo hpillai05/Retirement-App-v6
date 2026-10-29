@@ -6,7 +6,7 @@ import {
   LockClosedIcon as ShieldCheck,
   ArrowRightIcon as ArrowRight, ArrowLeftIcon as ArrowLeft, InfoCircledIcon as Info,
   ChevronDownIcon as ChevronDown, ChevronUpIcon as ChevronUp, GlobeIcon as Compass,
-  MoonIcon as Moon, SunIcon as Sun,
+  MoonIcon as Moon, SunIcon as Sun, DownloadIcon as Download,
 } from "@radix-ui/react-icons";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 
@@ -566,9 +566,9 @@ function DottedProjection({ data, retirementAge, spending, sustainableSpend, sus
 
 const STEP_META = [
   { key: 1, label: "You", icon: User },
-  { key: 2, label: "Savings", icon: PiggyBank },
-  { key: 3, label: "Goals", icon: Target },
-  { key: 4, label: "Protection", icon: ShieldCheck },
+  { key: 2, label: "Your Finances", icon: PiggyBank },
+  { key: 3, label: "Your Goals", icon: Target },
+  { key: 4, label: "Your Coverage", icon: ShieldCheck },
   { key: 5, label: "Portfolios", icon: Compass },
   { key: 6, label: "Results", icon: Compass },
 ];
@@ -920,11 +920,8 @@ function StepAbout({ d, set, onNext }) {
   return (
     <div className="mp-step-content mp-about-step">
       <div className="mp-step-body">
-      <h1 className="mp-h1">Let us build the retirement snapshot together!!</h1>
-      <p className="mp-sub">
-        Start with where you are.
-      </p>
-      <div className="mp-grid">
+      <div className="mp-about-header"><h1 className="mp-h1">Let us build the retirement snapshot together!!</h1><p className="mp-sub" style={{ color: "#fff" }}>Start with where you are.</p></div>
+      <div className="mp-about-panel"><div className="mp-about-fields"><div className="mp-grid">
         <NumField
           label="Your current age"
           value={d.age}
@@ -946,13 +943,7 @@ function StepAbout({ d, set, onNext }) {
           value={d.dependents}
           onChange={set("dependents")}
         />
-      </div>
-      </div>
-      <div className="mp-nav">
-        <div className="mp-nav-spacer" />
-        <button className="mp-btn primary" type="button" onClick={onNext}>
-          Next: Savings <ArrowRight width={16} height={16} />
-        </button>
+      </div><div className="mp-about-inline-nav"><button className="mp-btn primary" type="button" onClick={onNext}>Next: Your Finances <ArrowRight width={16} height={16} /></button></div></div><div className="mp-about-image"><img src="/assets/about-you-man.png" alt="Man thoughtfully planning for retirement" /></div></div>
       </div>
     </div>
   );
@@ -965,11 +956,8 @@ function StepSavings({ d, set, onNext, onBack }) {
   return (
     <div className="mp-step-content mp-savings-step">
       <div className="mp-step-body">
-      <h1 className="mp-h1">Build on what you have.</h1>
-      <p className="mp-sub">
-        Your savings today. Your contributions each year. Estimates are fine.
-      </p>
-      <div className="mp-savings-form">
+      <div className="mp-about-header"><h1 className="mp-h1">Build on what you have.</h1><p className="mp-sub" style={{ color: "#fff" }}>Your savings today. Your contributions each year. Estimates are fine.</p></div>
+      <div className="mp-about-panel mp-finances-panel"><div className="mp-about-fields"><div className="mp-savings-form">
         <div className="mp-savings-row single">
           <NumField label="Annual household income (pre-tax)" prefix="$" value={d.income} onChange={set("income")} />
         </div>
@@ -998,16 +986,7 @@ function StepSavings({ d, set, onNext, onBack }) {
               { value: "tfsaFirst", label: "First: TFSA, Second: Non-registered, Third: RRSP" },
             ]}
           />
-        </div>
-      </div>
-      </div>
-      <div className="mp-nav">
-        <button className="mp-btn primary" type="button" onClick={onBack}>
-          <ArrowLeft width={16} height={16} /> Back
-        </button>
-        <button className="mp-btn primary" type="button" onClick={onNext}>
-          Next: Goals <ArrowRight width={16} height={16} />
-        </button>
+      </div></div><div className="mp-finances-inline-nav"><button className="mp-btn primary" type="button" onClick={onBack}><ArrowLeft width={16} height={16} /> Back</button><button className="mp-btn primary" type="button" onClick={onNext}>Next: Goals <ArrowRight width={16} height={16} /></button></div></div><div className="mp-about-image"><img src="/assets/finances-man.png" alt="Man reviewing his retirement finances" /></div></div>
       </div>
     </div>
   );
@@ -1020,35 +999,12 @@ function StepGoals({ d, set, onNext, onBack }) {
   return (
     <div className="mp-step-content mp-goals-step">
       <div className="mp-step-body">
-      <h1 className="mp-h1">What matters next?</h1>
-      <p className="mp-sub">
-        Picture your everyday life. Give it a yearly budget.
-      </p>
-      <div className="mp-grid">
-        <NumField
-          label="Desired after-tax spending / year"
-          value={d.desiredSpending}
-          onChange={set("desiredSpending")}
-        />
-        <NumField
-          label="Remaining mortgage balance"
-          value={d.mortgageBalance}
-          onChange={set("mortgageBalance")}
-        />
-        <NumField
-          label="Other outstanding debt"
-          value={d.otherDebt}
-          onChange={set("otherDebt")}
-        />
-      </div>
-      </div>
-      <div className="mp-nav">
-        <button className="mp-btn primary" type="button" onClick={onBack}>
-          <ArrowLeft width={16} height={16} /> Back
-        </button>
-        <button className="mp-btn primary" type="button" onClick={onNext}>
-          Next: Protection <ArrowRight width={16} height={16} />
-        </button>
+      <div className="mp-about-header"><h1 className="mp-h1">What matters next?</h1><p className="mp-sub" style={{ color: "#fff" }}>Picture your everyday life. Give it a yearly budget.</p></div>
+      <div className="mp-about-panel mp-goals-panel"><div className="mp-about-fields"><div className="mp-grid">
+        <NumField label="Desired after-tax spending / year" value={d.desiredSpending} onChange={set("desiredSpending")} />
+        <NumField label="Remaining mortgage balance" value={d.mortgageBalance} onChange={set("mortgageBalance")} />
+        <NumField label="Other outstanding debt" value={d.otherDebt} onChange={set("otherDebt")} />
+      </div><div className="mp-finances-inline-nav"><button className="mp-btn primary" type="button" onClick={onBack}><ArrowLeft width={16} height={16} /> Back</button><button className="mp-btn primary" type="button" onClick={onNext}>Next: Protection <ArrowRight width={16} height={16} /></button></div></div><div className="mp-about-image"><img src="/assets/goals-woman.png" alt="Woman planning her financial goals" /></div></div>
       </div>
     </div>
   );
@@ -1061,11 +1017,8 @@ function StepProtection({ d, set, onNext, onBack }) {
   return (
     <div className="mp-step-content mp-protection-step">
       <div className="mp-step-body">
-      <h1 className="mp-h1">Look after what matters.</h1>
-      <p className="mp-sub">
-        Add your current coverage to see where there may be gaps.
-      </p>
-      <div className="mp-grid">
+      <div className="mp-about-header"><h1 className="mp-h1">Look after what matters.</h1><p className="mp-sub" style={{ color: "#fff" }}>Add your current coverage to see where there may be gaps.</p></div>
+      <div className="mp-about-panel mp-coverage-panel"><div className="mp-about-fields"><div className="mp-grid">
         <NumField
           label="Existing term life coverage"
           value={d.existingLife}
@@ -1090,15 +1043,7 @@ function StepProtection({ d, set, onNext, onBack }) {
             { value: false, label: "Not right now" },
           ]}
         />
-      </div>
-      </div>
-      <div className="mp-nav">
-        <button className="mp-btn primary" type="button" onClick={onBack}>
-          <ArrowLeft width={16} height={16} /> Back
-        </button>
-        <button className="mp-btn primary" type="button" onClick={onNext}>
-          Next: Portfolios <ArrowRight width={16} height={16} />
-        </button>
+      </div><div className="mp-finances-inline-nav"><button className="mp-btn primary" type="button" onClick={onBack}><ArrowLeft width={16} height={16} /> Back</button><button className="mp-btn primary" type="button" onClick={onNext}>Next: Portfolios <ArrowRight width={16} height={16} /></button></div></div><div className="mp-about-image"><img src="/assets/coverage-family.png" alt="Family planning for financial protection" /></div></div>
       </div>
     </div>
   );
@@ -1258,7 +1203,7 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
           </div>
         </div>
       </div>
-      <p className="mp-savings-link-note">Want to include different contribution amounts? <button type="button" onClick={onSavings}>Update them in Savings <ArrowRight width={13} height={13} /></button></p>
+      <p className="mp-savings-link-note">Want to include different contribution amounts? <button type="button" onClick={onSavings}>Update them in Your Finances <ArrowRight width={13} height={13} /></button></p>
 
       </>}
 
@@ -1282,7 +1227,7 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
           </div>
         </div>
         <div className="mp-card">
-          <button className="mp-btn primary mp-protection-download" type="button" onClick={() => downloadExcel(d, results)}>Download Excel summary</button>
+          <button className="mp-btn primary mp-protection-download" type="button" onClick={() => downloadExcel(d, results)}><span className="mp-excel-icon" aria-hidden="true">X</span><Download width={14} height={14} /> <span>Excel summary</span></button>
           <div className="mp-card-label">Critical illness shortfall</div>
           <div className="mp-card-value">{fmt0(insurance.ciGap)}</div>
           <div className="mp-card-note">

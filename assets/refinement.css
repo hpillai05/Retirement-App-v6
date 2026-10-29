@@ -602,8 +602,33 @@ button.mp-select {
 .mp-protection-download { margin:0 0 14px auto; font-size:11px; height:34px; min-height:34px; padding:0 14px; }
 .mp-results-protection .mp-cards > .mp-card { position:relative; padding-top:56px; }
 .mp-results-protection .mp-protection-download { position:absolute; top:8px; right:0; margin:0; }
+.mp-results-protection .mp-protection-download { background:transparent; color:#000; border:1px solid #000; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
+.mp-results-protection .mp-protection-download:hover { background:#f1f3ef; color:#000; box-shadow:none; }
 .mp-results-retirement .mp-nav { width:100%; max-width:860px !important; }
 .mp-results-retirement .mp-nav > button:last-child { margin-left:auto; }
+.mp-results-protection .mp-protection-download { background:transparent !important; color:#000 !important; border:1px solid #000 !important; box-shadow:none !important; }
+.mp-about-step .mp-step-body { align-items:stretch; text-align:left; }
+.mp-about-header { width:100%; padding:46px 48px 38px; border-radius:18px 18px 0 0; background:#183329; color:#f4f7ea; text-align:left; }
+.mp-about-header .mp-h1 { max-width:720px; margin:0 0 12px; color:#f4f7ea; text-align:left; }
+.mp-about-header .mp-sub { margin:0; color:#fff !important; text-align:left; font-size:15px; font-weight:450; letter-spacing:.01em; line-height:1.5; }
+.mp-about-panel { display:grid; grid-template-columns:minmax(0,1fr) 38%; min-height:300px; overflow:hidden; border-radius:0 0 18px 18px; background:#dfe9ba; }
+.mp-about-fields { display:flex; flex-direction:column; justify-content:space-between; min-width:0; }
+.mp-about-panel .mp-grid { align-content:center; width:auto; max-width:none; margin:0; padding:40px 42px 20px; }
+.mp-about-inline-nav { display:flex; justify-content:flex-end; padding:0 42px 24px; }
+.mp-finances-panel { min-height:0; }
+.mp-finances-panel .mp-savings-form { max-width:none; padding:30px 42px 10px; }
+.mp-finances-inline-nav { display:flex; justify-content:space-between; padding:0 42px 24px; }
+.mp-about-image { min-height:300px; overflow:hidden; }
+.mp-about-image img { display:block; width:100%; height:100%; object-fit:cover; object-position:right center; }
+.mp-finances-panel .mp-about-image { display:flex; align-items:center; justify-content:center; background:#eee3d2; }
+.mp-finances-panel .mp-about-image img { object-fit:cover; object-position:center center; }
+.mp-goals-panel .mp-about-image { display:flex; align-items:center; justify-content:center; background:#eee3d2; }
+.mp-goals-panel .mp-about-image img { object-fit:cover; object-position:center center; }
+.mp-coverage-panel .mp-about-image { display:flex; align-items:center; justify-content:center; background:#eee3d2; }
+.mp-coverage-panel .mp-about-image img { object-fit:cover; object-position:center center; }
+.mp-main { max-width:1180px; padding-left:28px; padding-right:28px; }
+@media (max-width:700px){.mp-about-header{padding:32px 24px 28px}.mp-about-panel{grid-template-columns:1fr}.mp-about-panel .mp-grid{padding:28px 24px}.mp-about-inline-nav,.mp-finances-inline-nav{padding:0 24px 24px}.mp-finances-panel .mp-savings-form{padding:28px 24px 10px}.mp-about-image{height:220px;min-height:220px;order:-1}}
+.mp-excel-icon { display:inline-grid; place-items:center; width:17px; height:17px; border-radius:3px; background:#217346; color:#fff; font-size:10px; font-weight:750; line-height:1; }
 .mp-results-retirement .mp-result-tabs { order:0; }
 .mp-results-retirement .mp-benefits-card { order:1; }
 .mp-results-retirement .mp-dot-chart { order:2; }
