@@ -599,6 +599,44 @@ button.mp-select {
   .mp-savings-row, .mp-savings-row.three { grid-template-columns:1fr; gap:24px; }
 }
 .mp-results-protection .mp-nav { width:100%; max-width:860px !important; }
+
+/* Mobile-first stacking for the portfolio builder and results experience. */
+@media (max-width:600px) {
+  .mp-results-portfolio .mp-portfolio-header { padding:28px 20px 24px; }
+  .mp-results-portfolio .mp-portfolio-header .mp-h1 { font-size:32px; }
+  .mp-results-portfolio .mp-portfolio-panel { padding:16px 12px 20px; }
+  .mp-results-portfolio .mp-portfolio-layout { display:flex; flex-direction:column; gap:14px; }
+  .mp-results-portfolio .mp-etf-library,
+  .mp-results-portfolio .mp-portfolio-workspace { width:100%; }
+  .mp-results-portfolio .mp-etf-library { order:1; }
+  .mp-results-portfolio .mp-portfolio-workspace { order:2; }
+  .mp-results-portfolio .mp-etf-list { max-height:310px; }
+  .mp-results-portfolio .mp-etf-item { min-height:58px; padding:11px 8px; }
+  .mp-results-portfolio .mp-pie-stage { min-height:150px; flex-direction:column; gap:10px; padding:18px; }
+  .mp-results-portfolio .mp-portfolio-inline-nav { gap:10px; }
+  .mp-results-portfolio .mp-portfolio-inline-nav .mp-btn { flex:1; min-height:44px; padding-inline:10px; }
+  .mp-results-portfolio .mp-holding-row { grid-template-columns:minmax(0,1fr) 60px 72px 18px; }
+
+  .mp-results-retirement .mp-step-body,
+  .mp-results-protection .mp-step-body { width:100%; min-width:0; }
+  .mp-results-retirement .mp-result-tabs,
+  .mp-results-protection .mp-result-tabs { display:grid; grid-template-columns:1fr; gap:8px; width:100%; margin-bottom:18px; }
+  .mp-results-retirement .mp-result-tab,
+  .mp-results-protection .mp-result-tab,
+  .mp-results-retirement .mp-results-contact-button,
+  .mp-results-protection .mp-results-contact-button { width:100%; min-height:44px; justify-content:center; }
+  .mp-results-retirement .mp-result-tabs { overflow:visible; white-space:normal; }
+  .mp-results-retirement .mp-dot-chart,
+  .mp-results-retirement .mp-chart-wrap,
+  .mp-results-retirement .mp-assumptions,
+  .mp-results-retirement .mp-tax-benefits-row,
+  .mp-results-protection .mp-cards { width:100%; min-width:0; }
+  .mp-results-retirement .mp-tax-benefits-row { display:flex; flex-direction:column; gap:12px; }
+  .mp-results-retirement .mp-tax-assumptions-card,
+  .mp-results-retirement .mp-benefits-card { width:100%; }
+  .mp-results-retirement .mp-line-canvas { max-width:100%; overflow-x:auto; }
+  .mp-results-retirement .mp-savings-cards { grid-template-columns:1fr; }
+}
 .mp-protection-download { margin:0 0 14px auto; font-size:11px; height:34px; min-height:34px; padding:0 14px; }
 .mp-results-protection .mp-cards > .mp-card { position:relative; padding-top:56px; }
 .mp-results-protection .mp-protection-download { position:absolute; top:8px; right:0; margin:0; }
