@@ -62,6 +62,8 @@ const ASSUMPTIONS = {
   disabilityReplacement: 0.65,
 };
 
+const publicAsset = (filename) => `${import.meta.env.BASE_URL}assets/${filename}`;
+
 const PORTFOLIO_ETFS = [
   { ticker: "ZSP", name: "BMO S&P 500 Index ETF", provider: "BMO", mer: "0.09% · Return 18.0%", return1y: "18.0%" },
   { ticker: "ZCN", name: "BMO S&P/TSX Capped Composite ETF", provider: "BMO", mer: "0.06% · Return 19.9%", return1y: "19.9%" },
@@ -943,7 +945,7 @@ function StepAbout({ d, set, onNext }) {
           value={d.dependents}
           onChange={set("dependents")}
         />
-      </div><div className="mp-about-inline-nav"><button className="mp-btn primary" type="button" onClick={onNext}>Next: Your Finances <ArrowRight width={16} height={16} /></button></div></div><div className="mp-about-image"><img src="/assets/about-you-man.png" alt="Man thoughtfully planning for retirement" /></div></div>
+      </div><div className="mp-about-inline-nav"><button className="mp-btn primary" type="button" onClick={onNext}>Next: Your Finances <ArrowRight width={16} height={16} /></button></div></div><div className="mp-about-image"><img src={publicAsset("about-you-man.png")} alt="Man thoughtfully planning for retirement" /></div></div>
       </div>
     </div>
   );
@@ -986,7 +988,7 @@ function StepSavings({ d, set, onNext, onBack }) {
               { value: "tfsaFirst", label: "First: TFSA, Second: Non-registered, Third: RRSP" },
             ]}
           />
-      </div></div><div className="mp-finances-inline-nav"><button className="mp-btn primary" type="button" onClick={onBack}><ArrowLeft width={16} height={16} /> Back</button><button className="mp-btn primary" type="button" onClick={onNext}>Next: Goals <ArrowRight width={16} height={16} /></button></div></div><div className="mp-about-image"><img src="/assets/finances-man.png" alt="Man reviewing his retirement finances" /></div></div>
+      </div></div><div className="mp-finances-inline-nav"><button className="mp-btn primary" type="button" onClick={onBack}><ArrowLeft width={16} height={16} /> Back</button><button className="mp-btn primary" type="button" onClick={onNext}>Next: Goals <ArrowRight width={16} height={16} /></button></div></div><div className="mp-about-image"><img src={publicAsset("finances-man.png")} alt="Man reviewing his retirement finances" /></div></div>
       </div>
     </div>
   );
@@ -1004,7 +1006,7 @@ function StepGoals({ d, set, onNext, onBack }) {
         <NumField label="Desired after-tax spending / year" value={d.desiredSpending} onChange={set("desiredSpending")} />
         <NumField label="Remaining mortgage balance" value={d.mortgageBalance} onChange={set("mortgageBalance")} />
         <NumField label="Other outstanding debt" value={d.otherDebt} onChange={set("otherDebt")} />
-      </div><div className="mp-finances-inline-nav"><button className="mp-btn primary" type="button" onClick={onBack}><ArrowLeft width={16} height={16} /> Back</button><button className="mp-btn primary" type="button" onClick={onNext}>Next: Protection <ArrowRight width={16} height={16} /></button></div></div><div className="mp-about-image"><img src="/assets/goals-woman.png" alt="Woman planning her financial goals" /></div></div>
+      </div><div className="mp-finances-inline-nav"><button className="mp-btn primary" type="button" onClick={onBack}><ArrowLeft width={16} height={16} /> Back</button><button className="mp-btn primary" type="button" onClick={onNext}>Next: Protection <ArrowRight width={16} height={16} /></button></div></div><div className="mp-about-image"><img src={publicAsset("goals-woman.png")} alt="Woman planning her financial goals" /></div></div>
       </div>
     </div>
   );
@@ -1043,7 +1045,7 @@ function StepProtection({ d, set, onNext, onBack }) {
             { value: false, label: "Not right now" },
           ]}
         />
-      </div><div className="mp-finances-inline-nav"><button className="mp-btn primary" type="button" onClick={onBack}><ArrowLeft width={16} height={16} /> Back</button><button className="mp-btn primary" type="button" onClick={onNext}>Next: Portfolios <ArrowRight width={16} height={16} /></button></div></div><div className="mp-about-image"><img src="/assets/coverage-family.png" alt="Family planning for financial protection" /></div></div>
+      </div><div className="mp-finances-inline-nav"><button className="mp-btn primary" type="button" onClick={onBack}><ArrowLeft width={16} height={16} /> Back</button><button className="mp-btn primary" type="button" onClick={onNext}>Next: Portfolios <ArrowRight width={16} height={16} /></button></div></div><div className="mp-about-image"><img src={publicAsset("coverage-family.png")} alt="Family planning for financial protection" /></div></div>
       </div>
     </div>
   );
@@ -1122,6 +1124,7 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
   const [benefitsModalOpen, setBenefitsModalOpen] = useState(false);
   const [advisorModalOpen, setAdvisorModalOpen] = useState(false);
   const [showProtectionAssumptions, setShowProtectionAssumptions] = useState(true);
+  const [showReminders, setShowReminders] = useState(false);
 
   return (
     <div className={`mp-step-content mp-results-${activeTab}`}>
@@ -1166,7 +1169,7 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
 
       <div className="mp-tax-benefits-row">
       <div className="mp-tax-assumptions-card">
-        <div><div className="mp-card-label">Retirement withdrawal tax rate</div><div className="mp-card-note">Approximate effective tax rate applied to RRSP/RRIF withdrawals and taxable CPP/OAS income.</div></div>
+        <div><div className="mp-card-label">Retirement withdrawal tax rate <button type="button" className="mp-tooltip" aria-label="About retirement withdrawal tax rate">?</button><span className="mp-tooltip-popover" role="tooltip">Approximate effective tax rate applied to RRSP/RRIF withdrawals and taxable CPP/OAS income.</span></div></div>
         <label className="mp-tax-rate-input"><input type="number" min="0" max="60" step="1" value={d.retirementTaxRate === "" ? Math.round(defaultRetirementTaxRate(d.province) * 100) : d.retirementTaxRate} onChange={e => set("retirementTaxRate")(e.target.value)} /><span>%</span></label>
       </div>
       <div className="mp-benefits-card">
@@ -1182,7 +1185,11 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
 
       </div>
 
-      <div className="mp-section-title">Reminders</div>
+      <div className="mp-assumptions mp-reminders">
+        <button type="button" aria-expanded={showReminders} className="mp-assumptions-toggle" onClick={() => setShowReminders(!showReminders)}>
+          <Info width={14} height={14} /> Reminders {showReminders ? <ChevronUp width={14} height={14} /> : <ChevronDown width={14} height={14} />}
+        </button>
+        {showReminders && <>
       <div className="mp-cards mp-savings-cards">
         <div className="mp-card">
           <div className="mp-card-label">RRSP room / year</div>
@@ -1200,6 +1207,8 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
         </div>
       </div>
       <p className="mp-savings-link-note">Want to include different contribution amounts? <button type="button" onClick={onSavings}>Update them in Your Finances <ArrowRight width={13} height={13} /></button></p>
+        </>}
+      </div>
 
       </>}
 
