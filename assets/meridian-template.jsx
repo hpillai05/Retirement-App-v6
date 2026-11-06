@@ -1114,6 +1114,47 @@ function PortfolioStep({ d, set, onNext, onBack }) {
   </div>;
 }
 
+function CoverageDonut({ title, current, needed, unit = "", note = "" }) {
+  const reducedMotion = useReducedMotion();
+  const [progress, setProgress] = useState(reducedMotion ? 1 : 0);
+  const safeCurrent = Math.max(0, Number(current) || 0);
+  const safeNeeded = Math.max(0, Number(needed) || 0);
+  const total = safeCurrent + safeNeeded;
+  const currentPercent = total > 0 ? (safeCurrent / total) * 100 : 0;
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+
+  useEffect(() => {
+    if (reducedMotion) {
+      setProgress(1);
+      return undefined;
+    }
+    setProgress(0);
+    const frame = requestAnimationFrame(() => setProgress(1));
+    return () => cancelAnimationFrame(frame);
+  }, [safeCurrent, safeNeeded, reducedMotion]);
+
+  const currentLength = circumference * (currentPercent / 100) * progress;
+  const neededLength = circumference * ((100 - currentPercent) / 100) * progress;
+  return <article className="mp-coverage-donut" aria-label={`${title}: current coverage ${fmt0(safeCurrent)}${unit}, total needed ${fmt0(total)}${unit}`}>
+    <div className="mp-coverage-donut-title">{title}</div>
+    <svg className="mp-coverage-donut-chart" viewBox="0 0 100 100" role="img" aria-label={`${Math.round(currentPercent)}% currently covered`}>
+      <circle className="mp-coverage-donut-track" cx="50" cy="50" r={radius} />
+      <circle className="mp-coverage-donut-current" cx="50" cy="50" r={radius} strokeDasharray={`${currentLength} ${circumference}`} />
+      <circle className="mp-coverage-donut-needed" cx="50" cy="50" r={radius} strokeDasharray={`${neededLength} ${circumference}`} strokeDashoffset={-currentLength} />
+      <text className="mp-coverage-donut-percent" x="50" y="48" textAnchor="middle">{Math.round(currentPercent)}%</text>
+      <text className="mp-coverage-donut-center-label" x="50" y="58" textAnchor="middle">Covered</text>
+    </svg>
+    <div className="mp-coverage-gap">{fmt0(safeNeeded)}{unit}</div>
+    <div className={`mp-coverage-gap-label ${safeNeeded > 0 ? "has-gap" : "no-gap"}`}>{safeNeeded > 0 ? "Coverage gap" : "No Coverage gap"}</div>
+    <div className="mp-coverage-donut-legend">
+      <span><i className="current" /> Current coverage <strong>{fmt0(safeCurrent)}{unit}</strong></span>
+      <span><i className="needed" /> Total needed <strong>{fmt0(total)}{unit}</strong></span>
+    </div>
+    {note && <div className="mp-coverage-donut-note">{note}</div>}
+  </article>;
+}
+
 function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowAssumptions }) {
   const { chartData, depletionAge, sustainableSpend, sustainableDepletionAge, hasSustainablePlan, rrspRoom, insurance } =
     results;
@@ -1123,7 +1164,7 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
   const [activeTab, setActiveTab] = useState('retirement');
   const [benefitsModalOpen, setBenefitsModalOpen] = useState(false);
   const [advisorModalOpen, setAdvisorModalOpen] = useState(false);
-  const [showProtectionAssumptions, setShowProtectionAssumptions] = useState(true);
+  const [showProtectionAssumptions, setShowProtectionAssumptions] = useState(false);
   const [showReminders, setShowReminders] = useState(false);
 
   return (
@@ -1213,31 +1254,18 @@ function Results({ d, set, results, onBack, onSavings, showAssumptions, setShowA
       </>}
 
       {activeTab === 'protection' && <>
-      <div className="mp-cards">
+      <div className="mp-protection-toolbar">
+        <button className="mp-btn primary mp-protection-download" type="button" onClick={() => downloadExcel(d, results)}><span className="mp-excel-icon" aria-hidden="true">X</span><Download width={14} height={14} /> <span>Excel summary</span></button>
+      </div>
+      <div className="mp-cards mp-protection-coverage-grid">
         <div className="mp-card">
-          <div className="mp-card-label">Term life shortfall</div>
-          <div className="mp-card-value">{fmt0(insurance.lifeGap)}</div>
-          <div className="mp-card-note">
-            ~{insurance.yearsToCover} years of income and debt, less assets and coverage.
-          </div>
+          <CoverageDonut title="Term Life Insurance" current={d.existingLife} needed={insurance.lifeGap} note={`~${insurance.yearsToCover} years of income and debt, less assets and coverage.`} />
         </div>
         <div className="mp-card">
-          <div className="mp-card-label">Disability shortfall</div>
-          <div className="mp-card-value">
-            {fmt0(insurance.disabilityGap)}
-            <span style={{ fontSize: 14, color: "#8A93A0" }}>/mo</span>
-          </div>
-          <div className="mp-card-note">
-            65% of pre-tax income, less current coverage.
-          </div>
+          <CoverageDonut title="Disability Insurance" current={d.existingDisability} needed={insurance.disabilityGap} unit="/mo" note="65% of pre-tax income, less current coverage." />
         </div>
         <div className="mp-card">
-          <button className="mp-btn primary mp-protection-download" type="button" onClick={() => downloadExcel(d, results)}><span className="mp-excel-icon" aria-hidden="true">X</span><Download width={14} height={14} /> <span>Excel summary</span></button>
-          <div className="mp-card-label">Critical illness shortfall</div>
-          <div className="mp-card-value">{fmt0(insurance.ciGap)}</div>
-          <div className="mp-card-note">
-            One year of after-tax income, less current coverage.
-          </div>
+          <CoverageDonut title="Critical Illness Insurance" current={d.existingCI} needed={insurance.ciGap} note="One year of after-tax income, less current coverage." />
         </div>
       </div>
 

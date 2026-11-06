@@ -650,6 +650,9 @@ button.mp-select {
 .mp-results-protection .mp-protection-download { background:transparent; color:#000; border:1px solid #000; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
 .mp-results-protection .mp-protection-download:hover { background:#f1f3ef; color:#000; box-shadow:none; }
 .mp-results-retirement .mp-nav { width:100%; max-width:860px !important; margin-left:auto; margin-right:auto; display:flex; align-items:center; justify-content:space-between; }
+.mp-results-retirement > .mp-step-body,
+.mp-results-retirement > .mp-nav { width:min(100%, 860px); margin-left:auto; margin-right:auto; }
+.mp-results-retirement > .mp-step-body { min-width:0; }
 .mp-results-retirement .mp-nav > button:last-child { margin-left:auto; }
 .mp-results-protection .mp-protection-download { background:transparent !important; color:#000 !important; border:1px solid #000 !important; box-shadow:none !important; }
 .mp-about-step .mp-step-body { align-items:stretch; text-align:left; }
@@ -731,6 +734,65 @@ button.mp-select {
 .mp-results-contact-button:hover { background:color-mix(in srgb, var(--accent) 88%, #183329); }
 .mp-results-protection .mp-nav > button:last-child { margin-left:auto; }
 .mp-results-protection .mp-nav { max-width:860px; }
+
+/* Keep the protection results sections inside the same shared frame as retirement results. */
+.mp-results-protection > .mp-step-body,
+.mp-results-protection > .mp-nav {
+  width:min(100%, 860px);
+  margin-left:auto;
+  margin-right:auto;
+}
+.mp-results-protection > .mp-step-body { min-width:0; }
+.mp-results-protection .mp-cards {
+  display:grid;
+  grid-template-columns:repeat(3, minmax(0, 1fr));
+  gap:24px;
+  width:100%;
+  max-width:none;
+  margin-left:0;
+  margin-right:0;
+}
+.mp-protection-coverage-grid > .mp-card { min-width:0; }
+.mp-results-protection .mp-protection-coverage-grid > .mp-card { padding:0; }
+.mp-protection-toolbar { display:flex; justify-content:flex-end; width:100%; margin:0 0 10px; }
+.mp-protection-toolbar .mp-protection-download { position:static; margin:0; }
+.mp-coverage-donut { display:flex; flex-direction:column; align-items:center; gap:6px; }
+.mp-coverage-donut-title { color:var(--ink); font-size:12px; font-weight:600; }
+.mp-coverage-donut-chart { display:block; width:132px; height:132px; overflow:visible; transform:rotate(-90deg); }
+.mp-coverage-donut-track,
+.mp-coverage-donut-current,
+.mp-coverage-donut-needed { fill:none; stroke-width:10; }
+.mp-coverage-donut-track { stroke:rgba(24,51,41,.1); }
+.mp-coverage-donut-current { stroke:#183329; stroke-linecap:round; }
+.mp-coverage-donut-needed { stroke:#a9bd4c; stroke-linecap:round; }
+.mp-coverage-donut-percent,
+.mp-coverage-donut-center-label { transform:rotate(90deg); transform-origin:50px 50px; fill:var(--ink); }
+.mp-coverage-donut-percent { font-size:13px; font-weight:650; }
+.mp-coverage-donut-center-label { font-size:6px; }
+.mp-coverage-gap { margin-top:2px; color:var(--ink); font-size:30px; font-weight:650; letter-spacing:-1px; line-height:1.05; }
+.mp-coverage-gap-label { margin-top:10px; padding:7px 16px; border-radius:99px; background:#e4efc8; color:#183329; font-size:11px; font-weight:650; }
+.mp-coverage-gap-label.has-gap { background:#f8d7da; color:#8a1c25; }
+.mp-coverage-gap-label.no-gap { background:#e4efc8; color:#183329; }
+.mp-coverage-donut-legend { display:flex; flex-direction:column; gap:3px; width:100%; margin-top:10px; color:var(--text-secondary); font-size:10px; line-height:1.35; text-align:left; }
+.mp-coverage-donut-legend span { display:flex; align-items:center; gap:5px; }
+.mp-coverage-donut-legend strong { margin-left:auto; color:var(--ink); font-weight:650; }
+.mp-coverage-donut-legend i { width:8px; height:8px; flex:0 0 8px; border-radius:50%; }
+.mp-coverage-donut-legend i.current { background:#183329; }
+.mp-coverage-donut-legend i.needed { background:#a9bd4c; }
+.mp-coverage-donut-note { max-width:240px; color:var(--text-secondary); font-size:10px; line-height:1.45; text-align:center; }
+.mp-results-protection .mp-protection-assumptions {
+  width:100%;
+  max-width:none;
+  margin-left:0;
+  margin-right:0;
+}
+@media (max-width:700px) {
+  .mp-results-protection .mp-cards {
+    grid-template-columns:1fr;
+    gap:22px;
+  }
+  .mp-coverage-donut-chart { width:124px; height:124px; }
+}
 .mp-advisor-modal .mp-lead { margin-top:14px; }
 .mp-advisor-modal .mp-lead-title { display:none; }
 .mp-advisor-modal .mp-lead-sub { margin-top:0; }
