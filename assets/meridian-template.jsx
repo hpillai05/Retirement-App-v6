@@ -542,7 +542,7 @@ function DottedProjection({ data, retirementAge, spending, sustainableSpend, sus
       if (e.key in moves) { e.preventDefault(); setIndex(i => Math.max(0, Math.min(data.length-1, i + moves[e.key]))); }
       if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); setIndex(e.key === 'Home' ? 0 : data.length-1); }
     }}>
-      <svg viewBox="0 0 960 470" aria-hidden="true">
+      <svg viewBox="0 40 960 430" aria-hidden="true">
         {[0, .5, 1].map(f => <g key={f}><line x1="72" x2="928" y1={y(max*f)} y2={y(max*f)} stroke="#183329" opacity=".22"/><text x="58" y={y(max*f)+4} textAnchor="end" fill="#183329">{fmtCompact(max*f)}</text></g>)}
         {retirementIndex > 0 && <text className="mp-phase-label" x={x(Math.max(0, Math.floor(retirementIndex / 2)))} y="58" textAnchor="middle" fill="#183329">Pre-retirement</text>}
         {retirementIndex >= 0 && <g><line x1={x(retirementIndex)} x2={x(retirementIndex)} y1="72" y2="418" stroke="#c7cbc5" strokeDasharray="4 5"/><text className="mp-phase-label" x={Math.min(880,x(retirementIndex)+8)} y="58">Retirement</text></g>}

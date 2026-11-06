@@ -566,13 +566,14 @@ button.mp-select {
 .mp-tax-benefits-row .mp-tax-assumptions-card { order:2; }
 .mp-results-retirement .mp-projection-withdrawal-detail { margin-top:-22px; position:relative; z-index:1; }
 .mp-results-retirement .mp-dot-chart { display:flex; flex-direction:column; }
-.mp-results-retirement .mp-dot-chart { margin-top:0; }
+.mp-results-retirement .mp-dot-chart { margin:0 0 12px; }
 .mp-results-retirement .mp-dot-chart .mp-projection-readout { order:1; }
 .mp-results-retirement .mp-dot-chart .mp-outlook-status { order:2; }
 .mp-results-retirement .mp-dot-chart .mp-line-canvas { order:3; }
 .mp-results-retirement .mp-dot-chart .mp-projection-withdrawal-detail { order:4; }
 .mp-results-retirement .mp-dot-chart .mp-chart-legend { order:5; }
-.mp-results-retirement .mp-line-canvas { margin-top:12px; }
+.mp-results-retirement .mp-line-canvas { margin-top:0; }
+.mp-results-retirement .mp-line-canvas svg { min-height:0; }
 .mp-results-retirement .mp-projection-readout { top:0; background:transparent; border:0; }
 .mp-results-retirement .mp-outlook-status { background:transparent; border:0; }
 @media (max-width:700px) { .mp-tax-benefits-row { grid-template-columns:1fr; } }
