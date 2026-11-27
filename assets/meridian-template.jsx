@@ -9,6 +9,7 @@ import {
   MoonIcon as Moon, SunIcon as Sun, DownloadIcon as Download,
 } from "@radix-ui/react-icons";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
+import ContentStudio from "../src/ContentStudio.jsx";
 
 const PAGE_EASE = [0.22, 1, 0.36, 1];
 
@@ -859,8 +860,29 @@ function MarketSpark({ path }) {
 
 function LandingPage({ onOpenPlanner }) {
   const [activeCategory, setActiveCategory] = useState("All stories");
+  const [news, setNews] = useState(NEWS);
+  const [newsUpdatedAt, setNewsUpdatedAt] = useState(null);
   const [marketData] = useState(() => MARKET_DATA.map((market) => ({ ...market, value: market.closeFallback, change: "Illustration", tone: "flat" })));
   const [marketStatus, setMarketStatus] = useState("Loading delayed quotes…");
+  useEffect(() => {
+    let cancelled = false;
+    const loadNews = async () => {
+      try {
+        const response = await fetch(`${import.meta.env.BASE_URL}news-feed.json?refresh=${Date.now()}`, { cache: "no-store" });
+        if (!response.ok) throw new Error("News feed unavailable");
+        const feed = await response.json();
+        if (!cancelled && Array.isArray(feed.articles) && feed.articles.length) {
+          setNews(feed.articles);
+          setNewsUpdatedAt(feed.updatedAt);
+        }
+      } catch {
+        // Keep the last-known-good feed when a refresh fails.
+      }
+    };
+    loadNews();
+    const refreshTimer = window.setInterval(loadNews, 60 * 60 * 1000);
+    return () => { cancelled = true; window.clearInterval(refreshTimer); };
+  }, []);
   useEffect(() => { return () => {}; /*
     let cancelled = false;
     Promise.all(MARKET_DATA.map(async (market) => {
@@ -877,7 +899,7 @@ function LandingPage({ onOpenPlanner }) {
     return () => { cancelled = true; };
   */ }, []);
   const categories = ["All stories", "Retirement", "Wealth management", "Insurance", "Investing"];
-  const visibleNews = activeCategory === "All stories" ? NEWS : NEWS.filter((item) => item.category === activeCategory);
+  const visibleNews = activeCategory === "All stories" ? news : news.filter((item) => item.category === activeCategory);
   return <div className="landing-shell">
     <header className="landing-nav">
       <a className="landing-brand" href="#top" aria-label="Meridian home"><span className="landing-brand-mark">M</span><span>meridian<span className="landing-dot">.</span></span></a>
@@ -898,9 +920,9 @@ function LandingPage({ onOpenPlanner }) {
         <div className="market-grid">{marketData.map((market) => <div className="market-card" key={market.name}><div className="market-card-top"><span>{market.name}</span><span className={`market-change ${market.tone}`}>{market.change}</span></div><strong>{market.value}</strong><MarketSpark path={market.spark} /></div>)}</div>
       </section>
       <section className="news-section" id="market-news">
-        <div className="section-heading"><div><div className="section-eyebrow">THE MERIDIAN BRIEFING</div><h2>Ideas worth your attention.</h2></div><span className="section-note">Curated perspectives for the decisions ahead.</span></div>
+        <div className="section-heading"><div><div className="section-eyebrow">THE MERIDIAN BRIEFING</div><h2>Ideas worth your attention.</h2></div><span className="section-note">Curated perspectives for the decisions ahead.{newsUpdatedAt ? ` Last updated ${new Date(newsUpdatedAt).toLocaleDateString("en-CA")}.` : ""}</span></div>
         <div className="category-tabs" role="tablist">{categories.map((category) => <button key={category} className={activeCategory === category ? "selected" : ""} onClick={() => setActiveCategory(category)}>{category}</button>)}</div>
-        <div className="news-grid">{visibleNews.map((item, index) => <article className={`news-card ${item.accent} ${index === 0 ? "featured" : ""}`} key={item.title}><div className="news-card-art"><span className="news-art-label">{item.category}</span><span className="news-art-number">0{index + 1}</span></div><div className="news-card-content"><div className="news-meta">{item.source} <span>·</span> {item.time}</div><h3>{item.title}</h3><p>{item.body}</p><a href={item.url} target="_blank" rel="noreferrer">Read perspective <ArrowRight width={14} height={14} /></a></div></article>)}</div>
+        <div className="news-grid">{visibleNews.map((item, index) => <article className={`news-card ${item.accent} ${index === 0 ? "featured" : ""}`} key={item.id || item.title}><div className="news-card-art"><span className="news-art-label">{item.category}</span><span className="news-art-number">0{index + 1}</span></div><div className="news-card-content"><div className="news-meta">{item.source} <span>·</span> {item.publishedAt ? new Date(item.publishedAt).toLocaleDateString("en-CA") : item.time}</div><h3>{item.title}</h3><p>{item.summary || item.body}</p><a href={item.sourceUrl || item.url} target="_blank" rel="noopener noreferrer">Read perspective <ArrowRight width={14} height={14} /></a></div></article>)}</div>
       </section>
       <section className="planner-promo" id="planner-promo"><div><div className="section-eyebrow">YOUR NEXT STEP</div><h2>Turn insight into a plan.</h2><p>See how your savings, spending and protection needs work together in one simple Canadian retirement view.</p></div><button className="landing-primary" onClick={onOpenPlanner}>Open the retirement app <ArrowRight width={17} height={17} /></button></section>
     </main>
@@ -909,6 +931,7 @@ function LandingPage({ onOpenPlanner }) {
 }
 
 export default function App() {
+  if (window.location.pathname === "/admin/content-studio") return <ContentStudio />;
   const [view, setView] = useState(() => window.location.hash === "#retirement-app" ? "planner" : "landing");
   const openPlanner = () => { window.location.hash = "retirement-app"; setView("planner"); window.scrollTo(0, 0); };
   useEffect(() => { const onHash = () => setView(window.location.hash === "#retirement-app" ? "planner" : "landing"); window.addEventListener("hashchange", onHash); return () => window.removeEventListener("hashchange", onHash); }, []);

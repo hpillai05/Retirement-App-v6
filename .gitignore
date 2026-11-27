@@ -11,3 +11,7 @@ node-v*-x64.msi
 .env
 .env.*
 !.env.example
+.content-studio/
+content-studio-server*.log
+vite-dev*.log
+vite-run*.log

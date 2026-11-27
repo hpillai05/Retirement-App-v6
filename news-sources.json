@@ -1,0 +1,18 @@
+[
+  {"id":"statcan-income-pensions","name":"Statistics Canada","domain":"statcan.gc.ca","category":"Retirement","feedUrl":"https://www150.statcan.gc.ca/n1/rss/dai-quo/11-eng.atom","enabled":true},
+  {"id":"statcan-aging","name":"Statistics Canada","domain":"statcan.gc.ca","category":"Retirement","feedUrl":"https://www150.statcan.gc.ca/n1/rss/dai-quo/44-eng.atom","enabled":true},
+  {"id":"statcan-housing","name":"Statistics Canada","domain":"statcan.gc.ca","category":"Wealth management","feedUrl":"https://www150.statcan.gc.ca/n1/rss/dai-quo/46-eng.atom","enabled":true},
+  {"id":"statcan-economic-accounts","name":"Statistics Canada","domain":"statcan.gc.ca","category":"Wealth management","feedUrl":"https://www150.statcan.gc.ca/n1/rss/dai-quo/36-eng.atom","enabled":true},
+  {"id":"statcan-prices-inflation","name":"Statistics Canada","domain":"statcan.gc.ca","category":"Investing","feedUrl":"https://www150.statcan.gc.ca/n1/rss/dai-quo/18-eng.atom","enabled":true},
+  {"id":"statcan-business-performance","name":"Statistics Canada","domain":"statcan.gc.ca","category":"Investing","feedUrl":"https://www150.statcan.gc.ca/n1/rss/dai-quo/33-eng.atom","enabled":true},
+  {"id":"cra-tax","name":"Canada Revenue Agency","domain":"canada.ca","category":"Retirement","directoryUrl":"https://www.canada.ca/en/revenue-agency/services/e-services/feeds.html","feedUrl":"","enabled":false,"status":"Directory source; structured endpoint not yet verified"},
+  {"id":"bank-of-canada","name":"Bank of Canada","domain":"bankofcanada.ca","category":"Investing","directoryUrl":"https://www.bankofcanada.ca/rss-feeds/","feedUrl":"","enabled":false,"status":"Directory source; structured endpoint not yet verified"},
+  {"id":"fsra-ontario","name":"FSRA Ontario","domain":"fsrao.ca","category":"Insurance","directoryUrl":"https://www.fsrao.ca/","feedUrl":"","enabled":false,"status":"Directory source; structured endpoint not yet verified"},
+  {"id":"securities-administrators","name":"Canadian Securities Administrators","domain":"securities-administrators.ca","category":"Investing","directoryUrl":"https://www.securities-administrators.ca/news/","feedUrl":"","enabled":false,"status":"Directory source; structured endpoint not yet verified"},
+  {"id":"ciro","name":"CIRO","domain":"ciro.ca","category":"Wealth management","directoryUrl":"https://www.ciro.ca/","feedUrl":"","enabled":false,"status":"Directory source; structured endpoint not yet verified"},
+  {"id":"search-msci","name":"MSCI","domain":"msci.com","category":"Investing","method":"brave","query":"latest Canadian financial research portfolio investing","enabled":true},
+  {"id":"search-morningstar","name":"Morningstar","domain":"morningstar.com","category":"Investing","method":"brave","query":"latest Canadian retirement investing wealth research","enabled":true},
+  {"id":"search-sunlife","name":"Sun Life","domain":"sunlife.com","category":"Insurance","method":"brave","query":"latest retirement insurance protection research Canada","enabled":true},
+  {"id":"search-manulife","name":"Manulife","domain":"manulife.com","category":"Retirement","method":"brave","query":"latest retirement insurance wealth research Canada","enabled":true},
+  {"id":"search-yahoo-finance","name":"Yahoo Finance","domain":"finance.yahoo.com","category":"Investing","method":"brave","query":"latest Canadian markets investing retirement wealth","enabled":true}
+]

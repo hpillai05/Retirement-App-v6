@@ -1,0 +1,65 @@
+{
+  "updatedAt": "2026-11-27T00:38:22.687Z",
+  "articles": [
+    {
+      "id": "statcan-income-pensions-9",
+      "category": "Retirement",
+      "title": "Employer pension plans (trusteed pension funds), first quarter 2026",
+      "originalTitle": "Employer pension plans (trusteed pension funds), first quarter 2026",
+      "source": "Statistics Canada",
+      "publishedAt": "2026-09-16T12:30:00.000Z",
+      "summary": "Data on trusteed pension funds (value of assets by sector; value of assets by foreign and domestic holdings; and revenues, expenditures and net income) are now available for the first quarter of 2026.",
+      "sourceUrl": "https://www.statcan.gc.ca/daily-quotidien/260916/dq260916d-eng.htm",
+      "relevanceScore": 82,
+      "accent": "blue",
+      "tags": [
+        "Statistics Canada",
+        "Retirement"
+      ]
+    },
+    {
+      "id": "statcan-housing-4",
+      "category": "Wealth management",
+      "title": "Building construction price indexes, third quarter 2026",
+      "originalTitle": "Building construction price indexes, third quarter 2026",
+      "source": "Statistics Canada",
+      "publishedAt": "2026-10-29T12:30:00.000Z",
+      "summary": "Residential building construction costs increased 0.8% in the third quarter, following a 0.6% increase in the previous quarter. Non-residential building construction costs rose 1.2% in the third quarter, following a 1.4% increase in the pre",
+      "sourceUrl": "https://www.statcan.gc.ca/daily-quotidien/261029/dq261029e-eng.htm",
+      "relevanceScore": 73,
+      "accent": "gold",
+      "tags": [
+        "Statistics Canada",
+        "Wealth management"
+      ]
+    },
+    {
+      "id": "statcan-prices-inflation-4",
+      "category": "Investing",
+      "title": "Commercial rents in key Canadian economic markets, third quarter 2026",
+      "originalTitle": "Commercial rents in key Canadian economic markets, third quarter 2026",
+      "source": "Statistics Canada",
+      "publishedAt": "2026-11-19T13:30:00.000Z",
+      "summary": "Data from the Commercial Rents Services Price Index are now available for the third&#160;quarter of&#160;2026.",
+      "sourceUrl": "https://www.statcan.gc.ca/daily-quotidien/261119/dq261119c-eng.htm",
+      "relevanceScore": 73,
+      "accent": "violet",
+      "tags": [
+        "Statistics Canada",
+        "Investing"
+      ]
+    },
+    {
+      "id": "search-aHR0cHM6Ly93d3cubX",
+      "title": "Private Assets Helped Wealth Managers Elevate Returns with Similar Risk | MSCI",
+      "originalTitle": "Private Assets Helped Wealth Managers Elevate Returns with Similar Risk | MSCI",
+      "source": "msci.com",
+      "sourceUrl": "https://www.msci.com/research-and-insights/quick-take/private-assets-helped-wealth-managers-elevate-returns-with-similar-risk",
+      "publishedAt": "July 28, 2025",
+      "summary": "And they may be on to something. Our analysis shows that a <strong>15% allocation to private assets may increase expected returns by 40 basis points annually</strong> while maintaining similar levels of market risk.1",
+      "category": "Wealth management",
+      "relevanceScore": 66,
+      "accent": "gold"
+    }
+  ]
+}
