@@ -23,14 +23,14 @@ export default function ContentStudio() {
       fetch(`${import.meta.env.BASE_URL}news-feed.json?studio=${Date.now()}`).then((response) => response.json()),
       authenticated ? api("/api/admin/news/sources") : Promise.resolve([]),
       authenticated ? api("/api/admin/news/candidates") : Promise.resolve([]),
-    ]).then(([nextFeed, nextSources, nextCandidates]) => { setFeed(nextFeed); setSources(nextSources); setCandidates(nextCandidates); }).catch(() => {});
+    ]).then(([nextFeed, nextSources, nextCandidates]) => { setFeed(nextFeed && Array.isArray(nextFeed.articles) ? nextFeed : { articles: [], updatedAt: null }); setSources(Array.isArray(nextSources) ? nextSources : []); setCandidates(Array.isArray(nextCandidates) ? nextCandidates : []); }).catch(() => {});
   }, [authenticated, csrf]);
   const login = async (event) => { event.preventDefault(); setMessage("Signing in…"); try { const response = await fetch("/api/admin/login", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: loginToken }) }); const data = await readApiResponse(response); setCsrf(data.csrfToken); setAuthenticated(true); setLoginToken(""); setMessage("Signed in."); } catch (error) { setMessage(error.message); } };
   const logout = async () => { await fetch("/api/admin/logout", { method: "POST", credentials: "include" }); setAuthenticated(false); setCsrf(""); setMessage("Signed out."); };
   const runNow = async () => { setMessage("Running agent…"); try { const result = await api("/api/admin/news/run", { method: "POST" }); setRun({ status: "Completed", detail: `Published ${result.report?.published ?? "the latest"} articles.` }); setMessage("Agent run completed."); } catch (error) { setMessage(error.message); } };
   const setAutomation = async (paused) => { try { await api("/api/admin/news/automation", { method: "POST", body: JSON.stringify({ paused }) }); setMessage(paused ? "Automation paused." : "Automation resumed."); } catch (error) { setMessage(error.message); } };
-  const activeSources = sources.filter((source) => source.enabled).length;
-  const categories = useMemo(() => [...new Set(feed.articles.map((article) => article.category))], [feed.articles]);
+  const activeSources = (Array.isArray(sources) ? sources : []).filter((source) => source.enabled).length;
+  const categories = useMemo(() => [...new Set((Array.isArray(feed.articles) ? feed.articles : []).map((article) => article.category))], [feed.articles]);
   if (!authenticated) return <div className="studio-shell"><div className="studio-login"><div className="studio-eyebrow">MERIDIAN AI CONTENT STUDIO</div><h1>Admin sign in</h1><p>Use the server-side Content Studio admin token. It is never stored in browser storage or exposed in the page.</p><form onSubmit={login}><input type="password" value={loginToken} onChange={(event) => setLoginToken(event.target.value)} placeholder="Admin token" autoComplete="current-password" /><button className="studio-primary">Sign in</button></form>{message && <div className="studio-message">{message}</div>}</div></div>;
   return <div className="studio-shell">
     <header className="studio-header"><a className="studio-brand" href="#top"><span className="studio-mark">M</span><span>meridian<span>.</span></span></a><div><div className="studio-eyebrow">CONTENT OPERATIONS</div><strong>AI Content Studio</strong></div><a className="studio-back" href="/">Return to Meridian <span>↗</span></a></header>
