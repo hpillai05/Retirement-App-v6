@@ -868,7 +868,7 @@ function LandingPage({ onOpenPlanner }) {
     let cancelled = false;
     const loadNews = async () => {
       try {
-        const response = await fetch(`${import.meta.env.BASE_URL}news-feed.json?refresh=${Date.now()}`, { cache: "no-store" });
+        const response = await fetch(`${import.meta.env.BASE_URL}api/public-feed?refresh=${Date.now()}`, { cache: "no-store" });
         if (!response.ok) throw new Error("News feed unavailable");
         const feed = await response.json();
         if (!cancelled && Array.isArray(feed.articles) && feed.articles.length) {

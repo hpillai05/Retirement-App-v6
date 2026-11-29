@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import "./content-studio.css";
 
 const emptyRun = { status: "Not configured", detail: "A server runtime and authenticated admin API are required for agent execution." };
-async function readApiResponse(response) { const text = await response.text(); let data = {}; try { data = text ? JSON.parse(text) : {}; } catch { data = { error: `Server returned invalid JSON (HTTP ${response.status})` }; } if (!response.ok) throw new Error(data.error || `Request failed (HTTP ${response.status})`); return data; }
+async function readApiResponse(response) { const text = await response.text(); let data = {}; try { data = text ? JSON.parse(text) : {}; } catch { data = { error: `Server returned invalid JSON (HTTP ${response.status})` }; } if (!response.ok) { const error = new Error(data.error || `Request failed (HTTP ${response.status})`); error.status = response.status; throw error; } return data; }
 
 export default function ContentStudio() {
   const [feed, setFeed] = useState({ articles: [], updatedAt: null });
@@ -20,14 +20,14 @@ export default function ContentStudio() {
   }, []);
   useEffect(() => {
     Promise.all([
-      fetch(`${import.meta.env.BASE_URL}news-feed.json?studio=${Date.now()}`).then((response) => response.json()),
+      fetch(`${import.meta.env.BASE_URL}api/public-feed?studio=${Date.now()}`).then((response) => response.json()),
       authenticated ? api("/api/admin/news/sources") : Promise.resolve([]),
       authenticated ? api("/api/admin/news/candidates") : Promise.resolve([]),
     ]).then(([nextFeed, nextSources, nextCandidates]) => { setFeed(nextFeed && Array.isArray(nextFeed.articles) ? nextFeed : { articles: [], updatedAt: null }); setSources(Array.isArray(nextSources) ? nextSources : []); setCandidates(Array.isArray(nextCandidates) ? nextCandidates : []); }).catch(() => {});
   }, [authenticated, csrf]);
   const login = async (event) => { event.preventDefault(); setMessage("Signing in…"); try { const response = await fetch("/api/admin/login", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: loginToken }) }); const data = await readApiResponse(response); setCsrf(data.csrfToken); setAuthenticated(true); setLoginToken(""); setMessage("Signed in."); } catch (error) { setMessage(error.message); } };
   const logout = async () => { await fetch("/api/admin/logout", { method: "POST", credentials: "include" }); setAuthenticated(false); setCsrf(""); setMessage("Signed out."); };
-  const runNow = async () => { setMessage("Running agent…"); try { const result = await api("/api/admin/news/run", { method: "POST" }); setRun({ status: "Completed", detail: `Published ${result.report?.published ?? "the latest"} articles.` }); setMessage("Agent run completed."); } catch (error) { setMessage(error.message); } };
+  const runNow = async () => { setMessage("Running agent…"); try { const result = await api("/api/admin/news/run", { method: "POST" }); const [nextCandidates, nextFeed] = await Promise.all([api("/api/admin/news/candidates"), fetch(`${import.meta.env.BASE_URL}api/public-feed?refresh=${Date.now()}`, { cache: "no-store" }).then(readApiResponse)]); setCandidates(Array.isArray(nextCandidates) ? nextCandidates : []); setFeed(nextFeed && Array.isArray(nextFeed.articles) ? nextFeed : { articles: [], updatedAt: null }); setRun({ status: "Completed", detail: `Discovered ${result.report?.discovered ?? 0} articles; published ${result.report?.published ?? 0}.` }); setMessage("Agent run completed and Discovery Workspace refreshed."); } catch (error) { setMessage(error.message); } };
   const setAutomation = async (paused) => { try { await api("/api/admin/news/automation", { method: "POST", body: JSON.stringify({ paused }) }); setMessage(paused ? "Automation paused." : "Automation resumed."); } catch (error) { setMessage(error.message); } };
   const activeSources = (Array.isArray(sources) ? sources : []).filter((source) => source.enabled).length;
   const categories = useMemo(() => [...new Set((Array.isArray(feed.articles) ? feed.articles : []).map((article) => article.category))], [feed.articles]);

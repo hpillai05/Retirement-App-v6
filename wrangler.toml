@@ -1,0 +1,12 @@
+name = "retirement-app-v6"
+main = "worker.js"
+compatibility_date = "2026-11-26"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[kv_namespaces]]
+binding = "CONTENT_STORE"
+id = "1adc519df2d74ead9d636c4b512a1a79"
